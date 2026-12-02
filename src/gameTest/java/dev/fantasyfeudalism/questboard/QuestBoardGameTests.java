@@ -1,0 +1,442 @@
+package dev.fantasyfeudalism.questboard;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.flag.FeatureFlags;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.fml.ModList;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import static dev.fantasyfeudalism.questboard.QuestDefinition.*;
+import static dev.fantasyfeudalism.questboard.QuestLedger.*;
+import static dev.fantasyfeudalism.questboard.QuestState.*;
+
+@GameTestHolder("ffb")
+@PrefixGameTestTemplate(false)
+public final class QuestBoardGameTests {
+    private static final UUID A = new UUID(0, 1);
+    private static final UUID B = new UUID(0, 2);
+    private static final UUID C = new UUID(0, 3);
+    private static final String BOARD = "test";
+
+    @GameTest(template = "empty")
+    public static void boardWorkflow(GameTestHelper test) {
+        var level = test.getLevel();
+        var services = QuestBoardMod.runtime(level.getServer());
+        test.assertTrue(services != null, "The standalone runtime failed to start");
+        CreativeModeTabs.tryRebuildTabContents(FeatureFlags.VANILLA_SET, true, level.registryAccess());
+        var tab = QuestBoardMod.BOARD_TAB.get();
+        var boardItem = QuestBoardMod.BOARD_ITEM.get();
+        test.assertTrue(tab.getIconItem().is(boardItem), "The Quest Board tab is missing its icon");
+        var creativeStack = tab.getDisplayItems().stream().filter(stack -> stack.is(boardItem)).findFirst();
+        test.assertTrue(creativeStack.isPresent(), "The Quest Board is missing from its creative tab");
+        var player = test.makeMockServerPlayerInLevel();
+        level.getServer().getPlayerList().getOps().add(
+                new net.minecraft.server.players.ServerOpListEntry(player.getGameProfile(), 4, false));
+        var anchor = test.absolutePos(new BlockPos(3, 2, 3));
+        var click = anchor.below();
+        for (int x = -1; x <= 1; x++) level.setBlockAndUpdate(click.east(x), Blocks.STONE.defaultBlockState());
+        player.moveTo(anchor.getX() + 0.5, anchor.getY(), anchor.getZ() + 3.5, 180, 0);
+        player.setItemInHand(InteractionHand.MAIN_HAND, creativeStack.orElseThrow().copy());
+        var hit = new BlockHitResult(Vec3.atCenterOf(click).add(0, 0.5, 0), Direction.UP, click, false);
+        var context = new BlockPlaceContext(player, InteractionHand.MAIN_HAND, player.getMainHandItem(), hit);
+        test.assertTrue(QuestBoardMod.BOARD_ITEM.get().place(context).consumesAction(), "Board placement failed");
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        var state = level.getBlockState(anchor);
+        test.assertTrue(QuestBoardBlock.isAnchor(state), "The center did not contain the anchor");
+        var facing = state.getValue(QuestBoardBlock.FACING);
+        String key = QuestRuntime.location(level, anchor);
+        for (int part = 0; part < 6; part++) {
+            var position = QuestBoardBlock.part(anchor, facing, part);
+            var piece = level.getBlockState(position);
+            test.assertTrue(piece.getValue(QuestBoardBlock.PART) == part, "Missing board part " + part);
+            player.closeContainer();
+            piece.useWithoutItem(level, player, new BlockHitResult(Vec3.atCenterOf(position), facing, position, false));
+            test.assertTrue(player.containerMenu instanceof QuestMenu, "Part " + part + " did not open the board");
+        }
+        player.getInventory().setItem(1, new ItemStack(Items.IRON_INGOT, 8));
+        var menu = (QuestMenu) player.containerMenu;
+        menu.clicked(0, 0, ClickType.QUICK_MOVE, player);
+        test.assertTrue(services.ledger.active(player.getUUID()).isEmpty(), "Shift click executed a quest action");
+        menu.clicked(0, 0, ClickType.PICKUP, player);
+        menu.clicked(38, 0, ClickType.PICKUP, player);
+        test.assertTrue(services.ledger.active(player.getUUID()).size() == 1, "Personal quest was not accepted");
+        menu.clicked(9, 0, ClickType.PICKUP, player);
+        test.assertTrue(services.ledger.active(player.getUUID()).getFirst().ready(), "Supply submission did not finish the task");
+        test.assertTrue(player.getInventory().getItem(1).isEmpty(), "Submitted items stayed in inventory");
+        menu.clicked(40, 0, ClickType.PICKUP, player);
+        test.assertTrue(services.ledger.active(player.getUUID()).isEmpty(), "Quest was not removed at turn-in");
+        test.assertTrue(services.hasRewards(player.getUUID()), "Turn-in did not record a payout");
+        menu.clicked(50, 0, ClickType.PICKUP, player);
+        test.assertTrue(player.getInventory().countItem(Items.EMERALD) == 3, "Payout items were not delivered");
+        test.assertTrue(player.totalExperience == 12, "Payout experience was not delivered");
+        menu.clicked(50, 0, ClickType.PICKUP, player);
+        test.assertTrue(player.getInventory().countItem(Items.EMERALD) == 3, "Payout was duplicated");
+        level.destroyBlock(QuestBoardBlock.part(anchor, facing, 5), false);
+        for (int part = 0; part < 6; part++)
+            test.assertTrue(level.isEmptyBlock(QuestBoardBlock.part(anchor, facing, part)), "Breaking a part orphaned the board");
+        test.assertTrue(!services.ledger.state.boards.containsKey(key), "Destroyed board was left in world data");
+        level.getServer().getPlayerList().remove(player);
+        test.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void rotationAndReload(GameTestHelper test) throws Exception {
+        var parties = new FixtureParties();
+        parties.set(A, Set.of(A, B));
+        var pinned = quest("pinned", Rules.DEFAULT, List.of());
+        var rotating = quest("rotating", Rules.DEFAULT, List.of());
+        var catalog = new QuestCatalog(false, Map.of("default", new QuestCatalog.BoardConfig(
+                List.of(pinned.id()), List.of(rotating.id()), 60, 1)), List.of(pinned), List.of(rotating));
+        Path path = Files.createTempDirectory("ffb-gametest").resolve("state.json");
+        var ledger = new QuestLedger(path, catalog, parties, zeroRules());
+        ledger.addBoard(BOARD);
+        ledger.tick(100);
+        var partyRun = ledger.accept(BOARD, key(ledger, rotating), A, true, 100);
+        var personal = ledger.accept(BOARD, key(ledger, pinned), B, false, 100);
+        test.assertTrue(!ledger.progress(partyRun, 0, C, 3), "An outsider contributed");
+        ledger.progress(partyRun, 0, B, 3);
+        ledger.progress(personal, 0, B, 1);
+        ledger.save();
+        ledger = new QuestLedger(path, catalog, parties, zeroRules());
+        test.assertTrue(ledger.state.runs.get(partyRun.id).ready(), "Party progress was lost when the ledger reopened");
+        test.assertTrue(ledger.state.runs.get(personal.id).progress[0] == 1, "Personal progress was lost");
+        ledger.tick(60100);
+        ledger = new QuestLedger(path, catalog, parties, zeroRules());
+        test.assertTrue(!ledger.state.runs.containsKey(partyRun.id), "An unclaimed ready quest survived rotation");
+        test.assertTrue(ledger.state.failures.equals(Map.of(A, 1, B, 1)), "Offline failure notifications were not durable");
+        test.assertTrue(ledger.active(B).size() == 1, "The pinned quest was removed");
+        test.assertTrue(ledger.state.parcels.isEmpty(), "A failed quest paid a reward");
+        test.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void payoutAndRoster(GameTestHelper test) throws Exception {
+        for (var mode : Distribution.values()) {
+            var parties = new FixtureParties();
+            parties.set(A, Set.of(A, B));
+            var quest = quest("party", rules(mode, false, false, false, 0, Availability.PERMANENT, 0, 0), List.of());
+            var ledger = ledger(parties, quest);
+            var run = ledger.accept(BOARD, key(ledger, quest), A, true, 10);
+            test.assertTrue(run.targets[0] == 3, "Party scaling was enabled by default");
+            parties.set(B, Set.of(A, B, C));
+            test.assertTrue(!ledger.participating(run, C), "A new member was enrolled without consent");
+            test.assertTrue(ledger.progress(run, 0, A, 2), "First participant could not contribute");
+            test.assertTrue(ledger.progress(run, 0, B, 1), "Second participant could not contribute");
+            ledger.turnIn(run.id, BOARD, A, 20);
+            int first = itemCount(ledger, A);
+            int second = itemCount(ledger, B);
+            int[] expected = switch (mode) {
+                case INDIVIDUAL -> new int[] {10, 10};
+                case SHARED -> new int[] {5, 5};
+                case CONTRIBUTION -> new int[] {7, 3};
+                case LEADER -> new int[] {0, 10};
+            };
+            test.assertTrue(Arrays.equals(new int[] {first, second}, expected), "Incorrect rewards for " + mode);
+            test.assertTrue(itemCount(ledger, C) == 0, "A late party member received a payout");
+            test.assertTrue(ledger.state.runs.isEmpty(), "Turn-in could be repeated");
+        }
+        test.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void departureLateJoinAndProviderLoss(GameTestHelper test) throws Exception {
+        var parties = new FixtureParties();
+        parties.set(A, Set.of(A, B));
+        var quest = quest("party", rules(Distribution.INDIVIDUAL, true, true, true, 0, Availability.PERMANENT, 0, 0), List.of());
+        var other = quest("other", Rules.DEFAULT, List.of());
+        var ledger = ledger(parties, quest, other);
+        var solo = ledger.accept(BOARD, key(ledger, other), B, false, 10);
+        var work = ledger.accept(BOARD, key(ledger, quest), A, true, 10);
+        test.assertTrue(work.targets[0] == 6, "Enabled objective scaling did not use acceptance roster");
+        ledger.progress(work, 0, A, 4);
+        parties.set(A, Set.of(A, C));
+        ledger.tick(20);
+        test.assertTrue(!ledger.participating(work, B) && ledger.participating(solo, B), "Leaving a party affected the wrong quests");
+        var joined = ledger.accept(BOARD, key(ledger, quest), C, true, 20);
+        test.assertTrue(joined.id.equals(work.id) && joined.progress[0] == 4, "Joining a quest reset progress");
+        ledger.progress(work, 0, A, 2);
+        parties.available = false;
+        ledger.tick(21);
+        test.assertTrue(ledger.state.runs.containsKey(work.id) && !ledger.participating(work, A),
+                "Unavailable party provider erased or opened a quest");
+        parties.available = true;
+        ledger.turnIn(work.id, BOARD, A, 22);
+        test.assertTrue(itemCount(ledger, A) == 20, "Enabled payout scaling was not applied");
+        test.assertTrue(itemCount(ledger, B) == 0 && itemCount(ledger, C) == 0, "Departed or non-contributing late member received cash");
+        test.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void limitsChainsAndRefunds(GameTestHelper test) throws Exception {
+        var parties = new FixtureParties();
+        var first = quest("first", rules(Distribution.INDIVIDUAL, false, false, false, 0, Availability.LIMITED, 1, 0), List.of());
+        var second = quest("second", Rules.DEFAULT, List.of(first.id()));
+        var ledger = ledger(parties, first, second);
+        invalid(test, () -> ledger.accept(BOARD, key(ledger, second), A, false, 1));
+        var run = ledger.accept(BOARD, key(ledger, first), A, false, 1);
+        invalid(test, () -> ledger.accept(BOARD, key(ledger, first), B, false, 1));
+        ledger.progress(run, 0, A, 3);
+        ledger.turnIn(run.id, BOARD, A, 5);
+        test.assertTrue(ledger.offers(BOARD).stream().noneMatch(o -> o.quest().id().equals(first.id())), "Completed limited quest was not hidden");
+        var unlocked = ledger.accept(BOARD, key(ledger, second), A, false, 5);
+        test.assertTrue(unlocked != null, "Prerequisite completion did not unlock the next quest");
+        UUID contractId = UUID.randomUUID();
+        var contractQuest = quest("contract", Rules.DEFAULT, List.of());
+        ledger.state.contracts.put(contractId, new Contract(contractId, BOARD, A, 10, contractQuest));
+        var request = ledger.accept(BOARD, key(ledger, contractQuest), B, false, 5);
+        request.deposits.put(B, List.of(new ItemAmount("minecraft:iron_ingot", 2, null)));
+        invalid(test, () -> ledger.cancelContract(contractId, A));
+        ledger.tick(10);
+        test.assertTrue(itemCount(ledger, A) == 20, "Owner's escrow was not returned");
+        test.assertTrue(itemCount(ledger, B) == 2, "Contributor's deposited supplies were not returned");
+        test.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void optionalProviders(GameTestHelper test) throws Exception {
+        var level = test.getLevel();
+        var runtime = QuestBoardMod.runtime(level.getServer());
+        boolean ffa = ModList.get().isLoaded("ffa");
+        boolean ftb = ModList.get().isLoaded("ftbteams");
+        if (!ffa && !ftb) {
+            test.assertTrue(runtime.companions.preferred(A) == null, "A party provider appeared without a companion mod");
+            test.succeed();
+            return;
+        }
+        var player = test.makeMockServerPlayerInLevel();
+        PartyRef administration = null;
+        if (ffa) {
+            var type = Class.forName("dev.fantasyfeudalism.administration.Administration");
+            Object app = type.getField("INSTANCE").get(null);
+            Object chats = type.getField("groupChats").get(app);
+            chats.getClass().getMethod("create", ServerPlayer.class).invoke(chats, player);
+            var party = runtime.companions.preferred(player.getUUID());
+            test.assertTrue(party != null && party.ref().provider().equals("ffa")
+                    && party.members().equals(Set.of(player.getUUID())), "Failed to read an actual Administration party");
+            administration = party.ref();
+            test.assertTrue(runtime.companions.current(administration).leader().equals(player.getUUID()), "Incorrect Administration leader");
+            UUID transaction = UUID.randomUUID();
+            Object storage = type.getField("storage").get(app);
+            var findAccount = storage.getClass().getMethod("player", UUID.class);
+            Object account = findAccount.invoke(storage, player.getUUID());
+            long previous = account.getClass().getField("balance").getLong(account);
+            runtime.companions.credit(player, transaction, 3);
+            runtime.companions.credit(player, transaction, 3);
+            account = findAccount.invoke(storage, player.getUUID());
+            long balance = account.getClass().getField("balance").getLong(account);
+            test.assertTrue(balance == previous + 3, "Denar payment failed or was duplicated");
+        }
+        if (ftb) {
+            var apiType = Class.forName("dev.ftb.mods.ftbteams.api.FTBTeamsAPI");
+            var api = apiType.getMethod("api");
+            var manager = api.getReturnType().getMethod("getManager");
+            Object teams = manager.invoke(api.invoke(null));
+            var method = Arrays.stream(manager.getReturnType().getMethods())
+                    .filter(m -> m.getName().equals("createPartyTeam") && m.getParameterCount() == 4).findFirst().orElseThrow();
+            method.invoke(teams, player, "Quest board test", null, null);
+            var party = runtime.companions.preferred(player.getUUID());
+            test.assertTrue(party != null && party.ref().provider().equals("ftbteams")
+                    && party.leader().equals(player.getUUID()), "FTB Teams did not take priority over the fallback");
+            if (administration != null)
+                test.assertTrue(runtime.companions.current(administration).leader().equals(player.getUUID()),
+                        "An existing Administration party lookup changed after creating an FTB party");
+        }
+        level.getServer().getPlayerList().remove(player);
+        test.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void inventoryRetryAndEscrow(GameTestHelper test) throws Exception {
+        var level = test.getLevel();
+        var runtime = QuestBoardMod.runtime(level.getServer());
+        var owner = test.makeMockServerPlayerInLevel();
+        UUID ownerId = owner.getUUID();
+        var journal = new Transfer(UUID.randomUUID(), ownerId, TransferKind.PARCEL,
+                List.of(), null, 0, List.of(), null, UUID.randomUUID(), Reward.EMPTY, 9);
+        QuestInventory.apply(owner, journal);
+        QuestInventory.apply(owner, journal);
+        test.assertTrue(owner.totalExperience == 9, "Replaying a saved inventory receipt duplicated XP");
+        if (ModList.get().isLoaded("villagerscontract")) {
+            var bell = test.absolutePos(new BlockPos(2, 2, 2));
+            level.setBlockAndUpdate(bell, Blocks.BELL.defaultBlockState());
+            var villageType = Class.forName("dev.villagerscontract.VillageBells");
+            Object villages = villageType.getMethod("get", net.minecraft.server.level.ServerLevel.class).invoke(null, level);
+            var register = villageType.getDeclaredMethod("register", BlockPos.class);
+            register.setAccessible(true);
+            Object village = register.invoke(villages, bell);
+            var claim = villageType.getDeclaredMethod("claim", village.getClass(), BlockPos.class, UUID.class, String.class);
+            claim.setAccessible(true);
+            claim.invoke(villages, village, bell, ownerId, "Quest Board test");
+            var settlement = runtime.companions.settlement(level, bell);
+            test.assertTrue(settlement != null && settlement.owner().equals(ownerId), "Live settlement ownership was not read");
+            var rank = village.getClass().getDeclaredField("rank");
+            rank.setAccessible(true);
+            rank.set(village, rank.getType().getEnumConstants()[2]);
+            String key = QuestRuntime.location(level, bell);
+            runtime.ledger.addBoard(key);
+            test.assertTrue(runtime.rank(key) == 2, "Settlement rank did not unlock tiered quests");
+            owner.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.EMERALD, 5));
+            runtime.post(owner, key, "minecraft:bread", 2, 5, 60, "Road Patrol Supplies");
+            test.assertTrue(owner.getMainHandItem().isEmpty(), "Funding left items in the owner's inventory");
+            var contract = runtime.ledger.state.contracts.values().stream().filter(c -> c.owner().equals(ownerId)).findFirst().orElseThrow();
+            var offer = runtime.ledger.offers(key).stream().filter(o -> contract.id().equals(o.contract())).findFirst().orElseThrow();
+            invalid(test, () -> runtime.ledger.accept(key, offer.key(), ownerId, false, QuestRuntime.now()));
+            var worker = test.makeMockServerPlayerInLevel();
+            worker.moveTo(bell.getX() + 1.5, bell.getY(), bell.getZ() + 0.5, 0, 0);
+            worker.getInventory().setItem(1, new ItemStack(Items.BREAD, 2));
+            var run = runtime.ledger.accept(key, offer.key(), worker.getUUID(), false, QuestRuntime.now());
+            runtime.submit(worker, run.id, 0, key);
+            runtime.turnIn(worker, run.id, key);
+            runtime.claim(worker);
+            runtime.claim(owner);
+            test.assertTrue(worker.getInventory().countItem(Items.EMERALD) == 5, "Worker did not receive the escrow");
+            test.assertTrue(owner.getInventory().countItem(Items.BREAD) == 2, "Owner did not receive the submitted goods");
+            test.assertTrue(!runtime.ledger.state.contracts.containsKey(contract.id()), "Completed contract was not removed");
+            level.getServer().getPlayerList().remove(worker);
+            runtime.ledger.removeBoard(key);
+        }
+        level.getServer().getPlayerList().remove(owner);
+        test.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void stagedObjectives(GameTestHelper test) {
+        var level = test.getLevel();
+        var runtime = QuestBoardMod.runtime(level.getServer());
+        var profile = new com.mojang.authlib.GameProfile(UUID.randomUUID(), "QuestObjective");
+        var cookie = net.minecraft.server.network.CommonListenerCookie.createInitial(profile, false);
+        var player = new ServerPlayer(level.getServer(), level, profile, cookie.clientInformation());
+        var connection = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
+        new io.netty.channel.embedded.EmbeddedChannel(connection);
+        level.getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
+        player.gameMode.changeGameModeForPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        var origin = test.absolutePos(new BlockPos(2, 2, 2));
+        var destination = test.absolutePos(new BlockPos(5, 2, 5));
+        for (var foot : List.of(origin.below(), destination.below())) level.setBlockAndUpdate(foot, Blocks.STONE.defaultBlockState());
+        var start = new Area(QuestRuntime.dimension(level), origin.getX(), origin.getY(), origin.getZ(), 1);
+        var end = new Area(QuestRuntime.dimension(level), destination.getX(), destination.getY(), destination.getZ(), 1);
+        String board = QuestRuntime.location(level, origin), delivery = QuestRuntime.location(level, destination);
+        var definition = new QuestDefinition("staged", "Staged test", "", List.of(
+                new Objective(Kind.EXTERMINATION, "minecraft:skeleton", 1, "", start, null, ""),
+                new Objective(Kind.BOUNTY, "minecraft:zombie", 1, "The Watchman", null, null, ""),
+                new Objective(Kind.DELIVERY, "minecraft:bread", 2, "", end, null, ""),
+                new Objective(Kind.EXPLORATION, null, 1, "", end, null, "Find the destination.")),
+                Reward.EMPTY, Rules.DEFAULT, List.of(), true);
+        var previous = runtime.ledger.catalog;
+        var profiles = new java.util.LinkedHashMap<>(previous.boards());
+        profiles.put("staged_test", new QuestCatalog.BoardConfig(List.of(definition.id()), List.of(), 0, 0));
+        var handwritten = new java.util.ArrayList<>(previous.quests());
+        handwritten.add(definition);
+        runtime.ledger.catalog = new QuestCatalog(previous.settlements(), profiles, handwritten, previous.templates());
+        runtime.ledger.addBoard(board);
+        runtime.ledger.bind(board, "staged_test", QuestRuntime.now());
+        runtime.ledger.addBoard(delivery);
+        var offer = runtime.ledger.offers(board).getFirst();
+        var run = runtime.ledger.accept(board, offer.key(), player.getUUID(), false, QuestRuntime.now());
+        runtime.ledger.catalog = previous;
+        var far = test.spawn(net.minecraft.world.entity.EntityType.SKELETON, new BlockPos(5, 2, 5));
+        far.hurt(player.damageSources().playerAttack(player), 100);
+        test.assertTrue(run.progress[0] == 0, "An out-of-area kill counted");
+        var namedEarly = test.spawn(net.minecraft.world.entity.EntityType.ZOMBIE, new BlockPos(3, 2, 2));
+        namedEarly.setCustomName(net.minecraft.network.chat.Component.literal("The Watchman"));
+        namedEarly.hurt(player.damageSources().playerAttack(player), 100);
+        test.assertTrue(run.progress[1] == 0, "A locked stage was credited");
+        var close = test.spawn(net.minecraft.world.entity.EntityType.SKELETON, new BlockPos(2, 2, 2));
+        close.hurt(player.damageSources().playerAttack(player), 100);
+        test.assertTrue(run.progress[0] == 1, "A qualifying kill did not count");
+        var named = test.spawn(net.minecraft.world.entity.EntityType.ZOMBIE, new BlockPos(3, 2, 2));
+        named.setCustomName(net.minecraft.network.chat.Component.literal("The Watchman"));
+        named.hurt(player.damageSources().playerAttack(player), 100);
+        test.assertTrue(run.progress[1] == 1, "Named bounty did not count");
+        player.getInventory().setItem(1, new ItemStack(Items.BREAD, 2));
+        invalid(test, () -> runtime.submit(player, run.id, 2, board));
+        runtime.submit(player, run.id, 2, delivery);
+        test.assertTrue(run.progress[2] == 2, "Delivery did not record progress");
+        player.moveTo(destination.getX() + 0.5, destination.getY(), destination.getZ() + 0.5, 0, 0);
+        test.succeedWhen(() -> {
+            test.assertTrue(run.ready(), "Exploration did not complete the staged quest");
+            runtime.turnIn(player, run.id, delivery);
+            runtime.ledger.removeBoard(board);
+            runtime.ledger.removeBoard(delivery);
+            level.getServer().getPlayerList().remove(player);
+        });
+    }
+
+    private static int itemCount(QuestLedger ledger, UUID player) {
+        return ledger.state.parcels.values().stream().filter(p -> p.recipient().equals(player))
+                .flatMap(p -> p.reward().items().stream()).mapToInt(ItemAmount::count).sum();
+    }
+
+    private static void invalid(GameTestHelper test, Runnable action) {
+        try {
+            action.run();
+        } catch (IllegalArgumentException expected) {
+            return;
+        }
+        test.fail("An invalid quest action was accepted");
+    }
+
+    private static Eligibility zeroRules() {
+        return new Eligibility() {
+            public int rank(String board) { return 0; }
+            public int reputation(UUID player, String board) { return 0; }
+        };
+    }
+
+    private static QuestLedger ledger(FixtureParties parties, QuestDefinition... quests) throws Exception {
+        var grouped = List.of(quests);
+        var config = new QuestCatalog.BoardConfig(grouped.stream().map(QuestDefinition::id).toList(), List.of(), 0, 0);
+        var catalog = new QuestCatalog(false, Map.of("default", config), grouped, List.of());
+        var result = new QuestLedger(Files.createTempDirectory("ffb-gametest").resolve("state.json"), catalog, parties, zeroRules());
+        result.addBoard(BOARD);
+        return result;
+    }
+
+    private static String key(QuestLedger ledger, QuestDefinition quest) {
+        return ledger.offers(BOARD).stream().filter(offer -> offer.quest().equals(quest)).findFirst().orElseThrow().key();
+    }
+
+    private static QuestDefinition quest(String id, Rules rules, List<String> prerequisites) {
+        return new QuestDefinition(id, id, "", List.of(new Objective(Kind.HUNTING, "minecraft:zombie", 3, "", null, null, "")),
+                new Reward(List.of(new ItemAmount("minecraft:emerald", 10, null)), 0, 0, List.of()), rules, prerequisites, false);
+    }
+
+    private static Rules rules(Distribution distribution, boolean late, boolean scaleObjectives, boolean scaleRewards,
+            int minimum, Availability availability, int completionLimit, long cooldown) {
+        return new Rules(true, true, 1, 32, scaleObjectives, scaleRewards, minimum, 0, late,
+                availability, distribution, cooldown, 0, 0, completionLimit, false, 0, 0);
+    }
+
+    private static final class FixtureParties implements Parties {
+        private final PartyRef ref = new PartyRef("test", UUID.randomUUID());
+        private Party party;
+        boolean available = true;
+
+        void set(UUID leader, Set<UUID> roster) { party = new Party(ref, leader, roster); }
+
+        @Override
+        public Party preferred(UUID player) { return available && party != null && party.members().contains(player) ? party : null; }
+
+        @Override
+        public Party current(PartyRef ref) { return available && ref.equals(this.ref) ? party : null; }
+    }
+}

@@ -1,0 +1,94 @@
+{
+  "variants": {
+    "facing=south,part=0": {
+      "model": "ffb:block/quest_board_part"
+    },
+    "facing=south,part=1": {
+      "model": "ffb:block/quest_board"
+    },
+    "facing=south,part=2": {
+      "model": "ffb:block/quest_board_part"
+    },
+    "facing=south,part=3": {
+      "model": "ffb:block/quest_board_part"
+    },
+    "facing=south,part=4": {
+      "model": "ffb:block/quest_board_part"
+    },
+    "facing=south,part=5": {
+      "model": "ffb:block/quest_board_part"
+    },
+    "facing=west,part=0": {
+      "model": "ffb:block/quest_board_part",
+      "y": 90
+    },
+    "facing=west,part=1": {
+      "model": "ffb:block/quest_board",
+      "y": 90
+    },
+    "facing=west,part=2": {
+      "model": "ffb:block/quest_board_part",
+      "y": 90
+    },
+    "facing=west,part=3": {
+      "model": "ffb:block/quest_board_part",
+      "y": 90
+    },
+    "facing=west,part=4": {
+      "model": "ffb:block/quest_board_part",
+      "y": 90
+    },
+    "facing=west,part=5": {
+      "model": "ffb:block/quest_board_part",
+      "y": 90
+    },
+    "facing=north,part=0": {
+      "model": "ffb:block/quest_board_part",
+      "y": 180
+    },
+    "facing=north,part=1": {
+      "model": "ffb:block/quest_board",
+      "y": 180
+    },
+    "facing=north,part=2": {
+      "model": "ffb:block/quest_board_part",
+      "y": 180
+    },
+    "facing=north,part=3": {
+      "model": "ffb:block/quest_board_part",
+      "y": 180
+    },
+    "facing=north,part=4": {
+      "model": "ffb:block/quest_board_part",
+      "y": 180
+    },
+    "facing=north,part=5": {
+      "model": "ffb:block/quest_board_part",
+      "y": 180
+    },
+    "facing=east,part=0": {
+      "model": "ffb:block/quest_board_part",
+      "y": 270
+    },
+    "facing=east,part=1": {
+      "model": "ffb:block/quest_board",
+      "y": 270
+    },
+    "facing=east,part=2": {
+      "model": "ffb:block/quest_board_part",
+      "y": 270
+    },
+    "facing=east,part=3": {
+      "model": "ffb:block/quest_board_part",
+      "y": 270
+    },
+    "facing=east,part=4": {
+      "model": "ffb:block/quest_board_part",
+      "y": 270
+    },
+    "facing=east,part=5": {
+      "model": "ffb:block/quest_board_part",
+      "y": 270
+    }
+  }
+}

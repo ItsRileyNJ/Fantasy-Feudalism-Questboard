@@ -1,0 +1,44 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.148'
+}
+group = 'dev.fantasyfeudalism'
+version = '0.1.1'
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+sourceSets {
+    gameTest {
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+    }
+}
+if (providers.gradleProperty('companionMods').isPresent()) {
+    dependencies {
+        runtimeOnly files(providers.gradleProperty('companionMods').get().split(File.pathSeparator))
+    }
+}
+neoForge {
+    version = '21.1.262'
+    runs {
+        client { client() }
+        server { server(); programArgument '--nogui' }
+        gameTestServer {
+            type = 'gameTestServer'
+            systemProperty 'neoforge.enabledGameTestNamespaces', 'ffb'
+            gameDirectory = file('run/gametest')
+        }
+    }
+    mods {
+        ffb { sourceSet(sourceSets.main); sourceSet(sourceSets.gameTest) }
+    }
+}
+processResources {
+    inputs.property('version', version)
+    filesMatching('META-INF/neoforge.mods.toml') { expand(version: version) }
+}
+
+tasks.register('verifyQuestBoardModels', JavaExec) {
+    classpath = sourceSets.gameTest.runtimeClasspath
+    mainClass = 'dev.fantasyfeudalism.questboard.QuestBoardModelTest'
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+}
+tasks.named('check') { dependsOn 'verifyQuestBoardModels' }

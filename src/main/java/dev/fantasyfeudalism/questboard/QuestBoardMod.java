@@ -1,0 +1,99 @@
+package dev.fantasyfeudalism.questboard;
+
+import com.mojang.logging.LogUtils;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.flag.FeatureFlags;
+import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.material.PushReaction;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.registries.DeferredBlock;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredItem;
+import net.neoforged.neoforge.registries.DeferredRegister;
+import org.slf4j.Logger;
+
+@Mod(QuestBoardMod.ID)
+public final class QuestBoardMod {
+    static final String ID = "ffb";
+    static final Logger LOGGER = LogUtils.getLogger();
+    private static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(ID);
+    private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(ID);
+    private static final DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, ID);
+    private static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, ID);
+    static final DeferredHolder<MenuType<?>, MenuType<QuestMenu>> MENU = MENUS.register("quest_board",
+            () -> new MenuType<>(QuestMenu::client, FeatureFlags.VANILLA_SET));
+    static final DeferredBlock<QuestBoardBlock> BOARD = BLOCKS.register("quest_board",
+            () -> new QuestBoardBlock(BlockBehaviour.Properties.of().strength(3.0F, 3600000.0F)
+                    .sound(SoundType.WOOD).noOcclusion().pushReaction(PushReaction.BLOCK)));
+    static final DeferredItem<BlockItem> BOARD_ITEM = ITEMS.register("quest_board",
+            () -> new BlockItem(BOARD.get(), new Item.Properties()));
+    static final DeferredHolder<CreativeModeTab, CreativeModeTab> BOARD_TAB = TABS.register("quest_board",
+            () -> CreativeModeTab.builder()
+                    .title(Component.translatable("itemGroup.ffb.quest_board"))
+                    .icon(BOARD_ITEM::toStack)
+                    .displayItems((parameters, output) -> output.accept(BOARD_ITEM.get()))
+                    .build());
+
+    private static QuestRuntime active;
+
+    public QuestBoardMod(IEventBus bus) {
+        BLOCKS.register(bus);
+        ITEMS.register(bus);
+        TABS.register(bus);
+        MENUS.register(bus);
+        bus.addListener(this::creative);
+        NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent e) -> QuestCommands.register(e.getDispatcher()));
+        NeoForge.EVENT_BUS.addListener(this::start);
+        NeoForge.EVENT_BUS.addListener((ServerStoppedEvent e) -> { if (runtime(e.getServer()) != null) active = null; });
+        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post e) -> { if (runtime(e.getServer()) != null) active.tick(); });
+        NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent e) -> {
+            if (e.getEntity() instanceof ServerPlayer player && runtime(player.serverLevel().getServer()) != null)
+                active.login(player);
+        });
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (LivingDeathEvent e) -> {
+            if (e.getEntity().level() instanceof net.minecraft.server.level.ServerLevel level
+                    && runtime(level.getServer()) != null) active.killed(e);
+        });
+        NeoForge.EVENT_BUS.addListener((BlockEvent.BreakEvent e) -> {
+            if (e.getState().getBlock() instanceof QuestBoardBlock && !e.getPlayer().hasPermissions(2)) e.setCanceled(true);
+        });
+    }
+
+    private void creative(BuildCreativeModeTabContentsEvent event) {
+        if (event.getTabKey() == CreativeModeTabs.FUNCTIONAL_BLOCKS) event.accept(BOARD_ITEM.get());
+    }
+
+    private void start(ServerStartedEvent event) {
+        try {
+            active = new QuestRuntime(event.getServer());
+            active.ledger.tick(QuestRuntime.now());
+        } catch (Exception ex) {
+            active = null;
+            LOGGER.error("Quest Board could not load. Restore or correct its config and world data.", ex);
+        }
+    }
+
+    static QuestRuntime runtime(MinecraftServer server) {
+        return active != null && active.server == server ? active : null;
+    }
+}

@@ -1,0 +1,85 @@
+# Fantasy Feudalism: Quest Board
+
+A standalone NeoForge mod for Minecraft **1.21.1** and NeoForge **21.1.262** or a later **21.1.x** build. Install the Quest Board JAR on both the server and clients for the custom block and screen. Administration, FTB Teams, and Mercenaries are optional.
+
+[View the full feature list](FEATURES.md).
+
+## Set up a board
+
+1. As a server operator, take **Quest Board** from the **Quest Board** creative tab or run `/give @s ffb:quest_board`.
+2. Place it on solid ground with three blocks of width and two blocks of height clear. Players can click any of its six parts. In a protected region, allow interactions with `ffb:quest_board` under the region’s normal rules.
+3. The first launch writes `config/ffb/quest-board.json` with a sample board profile and postings. Edit this file, then use `/questboard reload` to validate and load it.
+4. Look at a board and use `/questboard bind <profile>` to assign it a custom profile. Each placed board has its own rotation schedule. Use `templateCount: 0` for a board with only pinned quests.
+
+Players browse postings, accept a personal or party quest, and use **Quest Log** to check progress. At a board, click **Submit Supplies**, **Turn In Quest**, then **Claim Rewards** as applicable. `/questboard log` opens the journal from anywhere. `/questboard claim` collects pending rewards. Items that do not fit stay in the reward inbox. Rewards for offline participants are waiting when they return.
+
+## Parties
+
+The board checks a player's FTB Teams party first, then their Administration 0.13.0+ party. It uses existing party IDs, membership and leadership. When both sources are absent, personal quests remain available. A quest accepted with a party stays with that party and its original provider. A provider outage pauses access until membership can be verified again.
+
+Party acceptance enrolls the current eligible roster. A participating player can contribute, view progress, or turn the quest in. Server-side checks use current membership every time. A departing member loses access and keeps their personal quests. Disbanding fails the shared quest. Leadership can change without resetting the quest.
+
+When `lateJoin` is enabled, a new member must explicitly accept the party quest while objectives still remain. Late arrivals need to contribute at least one objective unit, or the configured minimum if higher, to receive rewards or completion credit. A nearby teammate is required for objectives when the participation radius is set. Objective and reward scaling are separate switches and default to off. Scaling uses the initial roster size.
+
+| Distribution | Payout |
+| --- | --- |
+| `INDIVIDUAL` | Each eligible participant receives the listed reward. |
+| `SHARED` | Eligible participants split a single payout. |
+| `CONTRIBUTION` | Positive contributors split the payout by recorded objective units. |
+| `LEADER` | The current leader receives the payout if eligible. |
+
+A participant can turn in a completed quest even if nobody meets its payout criteria. For shared or proportional rewards, rounding distributes indivisible items, XP points, Denar and command executions by largest remainder, with ties settled by UUID order.
+
+## Authoring
+
+Define handwritten postings under `quests`, repeatable job templates under `templates`, and board profiles under `boards`. Each profile lists `pinned` quest IDs and `templates` IDs. Templates can use `rotationSeconds` and `templateCount` to draw a new mix. A higher `settlementRank` gates an offer to boards inside ranked Mercenaries settlements.
+
+A rotating posting's unturned quests fail when the board rotates, including finished objectives awaiting turn-in. Players who are offline receive **“Quest failed and removed from quest log.”** when they next log in. Pinned quests continue on their own availability and time-limit rules. Pending rewards from a completed turn-in survive rotations.
+
+| Objective `kind` | Configuration and behavior |
+| --- | --- |
+| `HUNTING` | Kill the configured creature type. An `area` can restrict the kill location. |
+| `EXTERMINATION` | Kill the configured creature type in an `area`. |
+| `GATHERING` | Submit the configured item at a quest board. |
+| `DELIVERY` | Submit the configured item at a different board inside the destination `area`. |
+| `EXPLORATION` | Enter the configured `area`. Use `clue` for player-facing landmark directions. |
+| `BOUNTY` | Kill the configured creature with a matching custom `name` or entity `entity` UUID. An `area` is optional. |
+| `ESCORT` | Guide the listed NPC UUID into the destination `area` by walking near it. The NPC must be a loaded pathfinding mob in that dimension. |
+| `DUNGEON` | Kill the configured creature type while it is inside the dungeon `area`. |
+| `DEFEND` | Defeat hostile mobs in the defense `area`. Vanilla raiders must be participating in an active raid. |
+| `POPULATION` | Grow the configured living creature population above its baseline in an `area`. The baseline records on the first eligible visit with the area loaded. |
+
+Use registry IDs such as `minecraft:iron_ingot` or the appropriate modded ID for `target`. An area looks like `{"dimension":"minecraft:overworld","x":128,"y":64,"z":-32,"radius":8}`. The radius is spherical. For manual quests, `sequential: true` makes the objectives unlock in order and `prerequisites` lists quests to complete first. Quest chains, sequential objectives, clues and UUID-specific tasks are available through administrator-authored quests.
+
+Each definition has an `id`, `title`, `description`, `objectives`, and optional `reward` and `rules`. Each objective uses `kind`, `amount`, and the fields listed above. The reward supports `items` with `item` and `count`, `experience` in points, `denar` through Administration, and `commands` run with server authority. Reward commands can use `{player}` and `{uuid}`. Only put trusted, administrator-authored commands in the catalog.
+
+| Rule | Meaning |
+| --- | --- |
+| `personal`, `party` | Enable each acceptance mode. Both default to true. |
+| `minParty`, `maxParty` | Party size bounds at acceptance. |
+| `scaleObjectives`, `scaleRewards` | Independently scale objectives and payouts by the initial roster size. |
+| `lateJoin`, `minContribution`, `radius` | Late enrollment, payout contribution threshold, and nearby teammate radius. |
+| `availability` | `PERMANENT`, `ONE_TIME`, `RECURRING`, or `LIMITED`. |
+| `cooldownSeconds`, `timeLimitSeconds` | Time before a player can repeat the quest and deadline after acceptance. Recurring quests require a positive cooldown. |
+| `maxAccepted`, `completionLimit` | Maximum concurrent acceptances and total completions for a limited posting. |
+| `originalBoard` | Require the original board for turn-in. |
+| `reputation`, `settlementRank` | Minimum quest reputation (0–100) and board settlement rank (0–8). Rank-gated offers require the optional settlement integration. |
+| `distribution` | Party payout method. |
+
+Quest completion grants one point of quest reputation, up to 100. Operators can set a player's starting value with `/questboard reputation <player> <value>`.
+
+## Funded settlement contracts
+
+Enable `settlements` in the quest catalog and install Fantasy Feudalism Mercenaries. The board reads the existing settlement owner and rank. The claimed settlement's owner can look at a board, hold the reward item, and post a request:
+
+```text
+/questboard post minecraft:bread 32 12 86400 Bread for the Night Watch
+```
+
+This requests 32 bread, funds the job with 12 matching items from the owner's inventory, and expires in one day. Supplies go to the owner at completion. The escrow is one shared payout for a party. Owners can withdraw unassigned contracts from the posting screen. When a contract expires or its board is destroyed, the owner can claim the unused funds and contributors can reclaim deposited supplies.
+
+## Persistence and development
+
+World data lives at `<world>/ffb/quests.json`. Back it up alongside player data and Administration's world data. Inventory debits and inbox credits use a saved transaction receipt. Denar credits use Administration's wallet receipts. Arbitrary command rewards are checkpointed before execution to prevent replay. If a server stops during a command, check the result before manually reissuing that reward.
+
+Build with Java 21 using `./gradlew build` or `gradlew.bat build`. Run `./gradlew runGameTestServer` for the board and ledger regression suite. For companion testing, pass the local mod JARs using `-PcompanionMods` with your operating system's classpath separator. The distributed JAR contains no companion mods or test classes. The editable Blockbench project is in `art/Quest_Board.bbmodel`.

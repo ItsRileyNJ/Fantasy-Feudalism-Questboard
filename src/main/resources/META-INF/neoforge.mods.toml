@@ -1,0 +1,36 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="Apache-2.0"
+[[mods]]
+modId="ffb"
+version="${version}"
+displayName="Fantasy Feudalism: Quest Board"
+description="Place quest boards, post contracts, and earn rewards on your own or with a party."
+[[dependencies.ffb]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.262,21.2)"
+side="BOTH"
+[[dependencies.ffb]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1]"
+side="BOTH"
+[[dependencies.ffb]]
+modId="ffa"
+type="optional"
+versionRange="[0,)"
+ordering="AFTER"
+side="SERVER"
+[[dependencies.ffb]]
+modId="ftbteams"
+type="optional"
+versionRange="[0,)"
+ordering="AFTER"
+side="SERVER"
+[[dependencies.ffb]]
+modId="villagerscontract"
+type="optional"
+versionRange="[0,)"
+ordering="AFTER"
+side="SERVER"
