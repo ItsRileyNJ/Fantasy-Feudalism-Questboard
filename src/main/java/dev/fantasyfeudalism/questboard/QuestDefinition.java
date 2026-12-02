@@ -74,12 +74,6 @@ public record QuestDefinition(String id, String title, String description, List<
                 default -> false;
             };
         }
-
-        String label() {
-            if (!clue.isBlank()) return clue;
-            if (!name.isBlank()) return kind + " · " + name;
-            return target == null ? kind.toString() : kind + " · " + target;
-        }
     }
 
     public record ItemAmount(String item, int count, String stack) {

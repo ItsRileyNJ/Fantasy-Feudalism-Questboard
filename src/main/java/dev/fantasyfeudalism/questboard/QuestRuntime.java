@@ -117,15 +117,24 @@ final class QuestRuntime implements QuestLedger.Eligibility {
     }
 
     void act(ServerPlayer player, Runnable action) {
+        act(player, action, ignored -> {});
+    }
+
+    void act(ServerPlayer player, Runnable action, java.util.function.Consumer<String> feedback) {
         try {
             action.run();
         } catch (IllegalArgumentException ex) {
-            message(player, ex.getMessage());
+            report(player, feedback, ex.getMessage());
         } catch (RuntimeException ex) {
             QuestBoardMod.LOGGER.error("Quest Board action failed for {}", player.getUUID(), ex);
-            message(player, ex instanceof IllegalStateException && ex.getMessage() != null
+            report(player, feedback, ex instanceof IllegalStateException && ex.getMessage() != null
                     ? ex.getMessage() : "The quest action failed. Contact an administrator.");
         }
+    }
+
+    private static void report(ServerPlayer player, java.util.function.Consumer<String> feedback, String message) {
+        message(player, message);
+        feedback.accept(message);
     }
 
     static void message(ServerPlayer player, String message) { player.sendSystemMessage(Component.literal(message)); }
@@ -397,11 +406,15 @@ final class QuestRuntime implements QuestLedger.Eligibility {
     }
 
     void claim(ServerPlayer player) {
+        claim(player, ignored -> {});
+    }
+
+    void claim(ServerPlayer player, java.util.function.Consumer<String> feedback) {
         ledger.writable();
         recover(player);
         var parcels = ledger.state.parcels.values().stream().filter(parcel -> parcel.recipient().equals(player.getUUID())).toList();
         if (parcels.isEmpty()) {
-            message(player, "You have no pending quest rewards.");
+            report(player, feedback, "You have no pending quest rewards.");
             return;
         }
         for (var initial : parcels) {
@@ -437,7 +450,7 @@ final class QuestRuntime implements QuestLedger.Eligibility {
                 }
             }
         }
-        message(player, hasRewards(player.getUUID()) ? "Some reward items are still pending. Make room and claim again."
+        report(player, feedback, hasRewards(player.getUUID()) ? "Some reward items are still pending. Make room and claim again."
                 : "Quest rewards claimed.");
     }
 

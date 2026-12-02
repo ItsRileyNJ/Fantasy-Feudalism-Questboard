@@ -26,6 +26,7 @@ import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
@@ -62,6 +63,7 @@ public final class QuestBoardMod {
         TABS.register(bus);
         MENUS.register(bus);
         bus.addListener(this::creative);
+        bus.addListener(this::registerPayloads);
         NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent e) -> QuestCommands.register(e.getDispatcher()));
         NeoForge.EVENT_BUS.addListener(this::start);
         NeoForge.EVENT_BUS.addListener((ServerStoppedEvent e) -> { if (runtime(e.getServer()) != null) active = null; });
@@ -76,6 +78,15 @@ public final class QuestBoardMod {
         });
         NeoForge.EVENT_BUS.addListener((BlockEvent.BreakEvent e) -> {
             if (e.getState().getBlock() instanceof QuestBoardBlock && !e.getPlayer().hasPermissions(2)) e.setCanceled(true);
+        });
+    }
+
+    private void registerPayloads(RegisterPayloadHandlersEvent event) {
+        var registrar = event.registrar("1");
+        registrar.playToClient(QuestBoardView.TYPE, QuestBoardView.CODEC, (view, context) -> QuestBoardClient.receive(view));
+        registrar.playToServer(QuestBoardView.Click.TYPE, QuestBoardView.Click.CODEC, (click, context) -> {
+            if (context.player() instanceof ServerPlayer player && player.containerMenu instanceof QuestMenu questMenu)
+                questMenu.handle(click, player);
         });
     }
 

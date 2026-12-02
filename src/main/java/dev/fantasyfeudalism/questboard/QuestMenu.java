@@ -3,62 +3,64 @@ package dev.fantasyfeudalism.questboard;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.ChestMenu;
-import net.minecraft.world.inventory.ClickType;
-import net.minecraft.world.item.Item;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.network.PacketDistributor;
+import static dev.fantasyfeudalism.questboard.QuestBoardView.*;
 import static dev.fantasyfeudalism.questboard.QuestState.*;
 
-final class QuestMenu extends ChestMenu {
-    private static final int PAGE_SIZE = 36;
-    private final SimpleContainer display;
+final class QuestMenu extends AbstractContainerMenu {
+    private static final int PAGE_SIZE = 5;
     private final ServerPlayer player;
     private final QuestRuntime runtime;
     private final BlockPos anchor;
     private final String board;
     private final boolean logOnly;
-    private final Runnable[] actions = new Runnable[54];
-    private boolean log;
+    private Page page;
+    private Section section = Section.LIST;
+    private int index;
+    private int listIndex;
+    private String posting;
+    private UUID runId;
     private boolean confirmAbandon;
-    private int page;
-    private int descriptionPage;
-    private int rewardPage;
-    private String selectedPosting;
-    private UUID selectedRun;
-    private int lastRefresh = -1;
+    private String notice = "";
+    private int revision;
+    private int lastRefresh = -10;
+    private List<Control> controls = List.of();
+    private QuestBoardView view;
+    private QuestBoardView sent;
+    private String sheetIdentity = "";
+
+    private record Control(String key, Runnable callback) {}
 
     static void open(ServerPlayer player, QuestRuntime runtime, BlockPos anchor, boolean logOnly) {
         player.openMenu(new SimpleMenuProvider((id, inventory, owner) ->
-                new QuestMenu(id, inventory, new SimpleContainer(54), player, runtime, anchor, logOnly),
+                new QuestMenu(id, player, runtime, anchor, logOnly),
                 Component.literal(logOnly ? "Quest Log" : "Quest Board")));
     }
 
     static QuestMenu client(int id, Inventory inventory) {
-        return new QuestMenu(id, inventory, new SimpleContainer(54), null, null, null, false);
+        return new QuestMenu(id, null, null, null, false);
     }
 
-    private QuestMenu(int id, Inventory inventory, SimpleContainer display, ServerPlayer player,
-            QuestRuntime runtime, BlockPos anchor, boolean logOnly) {
-        super(QuestBoardMod.MENU.get(), id, inventory, display, 6);
-        this.display = display;
+    private QuestMenu(int id, ServerPlayer player, QuestRuntime runtime, BlockPos anchor, boolean logOnly) {
+        super(QuestBoardMod.MENU.get(), id);
         this.player = player;
         this.runtime = runtime;
         this.anchor = anchor;
         board = anchor == null ? null : QuestRuntime.location(player.serverLevel(), anchor);
         this.logOnly = logOnly;
-        log = logOnly;
+        page = logOnly ? Page.LOG : Page.AVAILABLE;
         if (runtime != null) rebuild();
     }
 
@@ -74,231 +76,305 @@ final class QuestMenu extends ChestMenu {
     }
 
     @Override
-    public void clicked(int slot, int button, ClickType type, Player viewer) {
-        if (runtime == null || type != ClickType.PICKUP || button != 0 || slot < 0 || slot >= actions.length || !stillValid(viewer)) return;
-        var action = actions[slot];
-        if (action != null) {
-            runtime.act(player, action);
-            rebuild();
-            super.broadcastChanges();
-        }
-    }
-
-    @Override
     public ItemStack quickMoveStack(Player viewer, int slot) { return ItemStack.EMPTY; }
 
     @Override
     public void broadcastChanges() {
-        int tick = runtime == null ? -1 : runtime.server.getTickCount();
-        if (tick != lastRefresh && tick % 10 == 0 && stillValid(player)) {
+        super.broadcastChanges();
+        if (runtime == null || !stillValid(player)) return;
+        int tick = runtime.server.getTickCount();
+        if (tick - lastRefresh >= 10) {
             lastRefresh = tick;
             rebuild();
+            sync();
         }
-        super.broadcastChanges();
+    }
+
+    void handle(Click click, ServerPlayer sender) {
+        if (runtime == null || sender.containerMenu != this || click.containerId() != containerId || !stillValid(sender)) return;
+        rebuild();
+        int button = click.button();
+        if (click.revision() == revision && button >= 0 && button < controls.size()) {
+            notice = "";
+            runtime.act(sender, controls.get(button).callback(), message -> notice = message == null ? "" : message);
+            rebuild();
+        }
+        sync();
+    }
+
+    QuestBoardView view() { return view; }
+
+    void receive(QuestBoardView update) {
+        if (runtime == null && update.containerId() == containerId) view = update;
+    }
+
+    private void sync() {
+        if (player.containerMenu == this && player.connection.hasChannel(QuestBoardView.TYPE.id())
+                && !view.equals(sent)) {
+            PacketDistributor.sendToPlayer(player, view);
+            sent = view;
+        }
     }
 
     private void rebuild() {
-        var fresh = new ItemStack[54];
-        java.util.Arrays.fill(fresh, ItemStack.EMPTY);
-        java.util.Arrays.fill(actions, null);
-        button(fresh, 45, Items.ARROW, "Back", List.of(), () -> {
-            if (selectedPosting != null || selectedRun != null) clearSelection();
-            else page = Math.max(0, page - 1);
-        });
-        if (!logOnly) {
-            button(fresh, 47, Items.PAPER, "Available Quests", List.of(), () -> navigate(false));
-            button(fresh, 48, Items.WRITABLE_BOOK, "Quest Log", List.of(), () -> navigate(true));
-        }
-        button(fresh, 50, Items.CHEST, "Claim Rewards", List.of(runtime.hasRewards(player.getUUID())
-                ? "You have pending rewards." : "No pending rewards."), () -> runtime.claim(player));
-        if (selectedRun != null) {
-            renderRun(fresh);
-        } else if (selectedPosting != null) {
-            renderPosting(fresh);
+        Run active = runId == null ? null : runtime.ledger.state.runs.get(runId);
+        if (active != null && !runtime.ledger.participating(active, player.getUUID())) active = null;
+        QuestLedger.Offer offer = posting == null ? null : runtime.ledger.offers(board).stream()
+                .filter(candidate -> candidate.key().equals(posting)).findFirst().orElse(null);
+        if (runId != null && active == null || posting != null && offer == null) closeDetail();
+
+        var sheet = new Sheet();
+        if (!logOnly) sheet.tabs.add(tab(sheet, Page.AVAILABLE, "Available Quests"));
+        sheet.tabs.add(tab(sheet, Page.LOG, "Quest Log"));
+        sheet.tabs.add(tab(sheet, Page.INBOX, "Rewards"));
+        if (section == Section.LIST) {
+            renderList(sheet);
         } else {
-            renderList(fresh);
+            sheet.back = sheet.button("back:" + selection(), "Back", this::closeDetail);
+            sheet.sections.add(section(sheet, Section.OVERVIEW, "Overview"));
+            sheet.sections.add(section(sheet, Section.OBJECTIVES, "Objectives"));
+            sheet.sections.add(section(sheet, Section.REWARDS, "Quest Rewards"));
+            if (active != null) renderRun(sheet, active);
+            else renderPosting(sheet, offer);
         }
-        for (int i = 0; i < fresh.length; i++)
-            if (!ItemStack.matches(display.getItem(i), fresh[i])) display.setItem(i, fresh[i]);
+        String identity = page + "/" + section + "/" + selection() + "/" + index;
+        if (!identity.equals(sheetIdentity) || !keys(controls).equals(keys(sheet.controls))) revision++;
+        sheetIdentity = identity;
+        controls = List.copyOf(sheet.controls);
+        view = sheet.snapshot();
     }
 
-    private void renderList(ItemStack[] fresh) {
-        if (log) {
-            var active = runtime.ledger.active(player.getUUID());
-            int first = pageStart(active.size());
-            for (int i = first; i < Math.min(first + PAGE_SIZE, active.size()); i++) {
-                var run = active.get(i);
-                button(fresh, i - first, run.ready() ? Items.ENCHANTED_BOOK : Items.BOOK, run.quest.title(),
-                        List.of(run.party == null ? "Personal Quest" : "Party Quest",
-                                run.ready() ? "Ready to turn in" : "In progress"), () -> selectedRun = run.id);
+    private static List<String> keys(List<Control> actions) {
+        return actions.stream().map(Control::key).toList();
+    }
+
+    private String selection() { return runId == null ? posting : runId.toString(); }
+
+    private Button tab(Sheet sheet, Page target, String label) {
+        return page == target ? disabled(label, "Current page")
+                : sheet.button("tab:" + target, label, () -> navigate(target));
+    }
+
+    private Button section(Sheet sheet, Section target, String label) {
+        return section == target ? disabled(label, "Current page") : sheet.button("section:" + target, label, () -> {
+            section = target;
+            index = 0;
+        });
+    }
+
+    private void renderList(Sheet sheet) {
+        switch (page) {
+            case AVAILABLE -> {
+                sheet.heading = "Available Quests";
+                long rotation = runtime.ledger.board(board).nextRotation;
+                sheet.summary = rotation > 0 ? "Board refresh in " + remaining(rotation) : "";
+                var offers = runtime.ledger.offers(board);
+                for (var offer : sheet.slice(offers)) {
+                    String type = offer.rotating() ? "Rotating job" : offer.contract() == null ? "Pinned quest" : "Funded contract";
+                    var open = sheet.button("offer:" + offer.key() + ":" + offer.quest().hashCode(), offer.quest().title(), () -> {
+                        openDetail();
+                        posting = offer.key();
+                    });
+                    sheet.rows.add(new Row(offer.quest().title(), type, 0, 0, open));
+                }
+                if (offers.isEmpty()) sheet.description = "No quests are posted here.";
             }
-            if (active.isEmpty()) label(fresh, 13, Items.BOOK, "No active quests", List.of());
-            next(fresh, active.size());
-        } else if (board != null && runtime.ledger.state.boards.containsKey(board)) {
-            var postings = runtime.ledger.offers(board);
-            long rotation = runtime.ledger.board(board).nextRotation;
-            if (rotation > 0) label(fresh, 49, Items.CLOCK, "Board Rotation", List.of(remaining(rotation)));
-            int first = pageStart(postings.size());
-            for (int i = first; i < Math.min(first + PAGE_SIZE, postings.size()); i++) {
-                var offer = postings.get(i);
-                String label = offer.rotating() ? "Rotating job" : offer.contract() != null ? "Funded contract" : "Pinned quest";
-                button(fresh, i - first, Items.PAPER, offer.quest().title(), List.of(label), () -> selectedPosting = offer.key());
+            case LOG -> {
+                sheet.heading = "Quest Log";
+                var active = runtime.ledger.active(player.getUUID());
+                for (var run : sheet.slice(active)) {
+                    String info = (run.party == null ? "Personal" : "Party") + " · " + (run.ready() ? "Ready to turn in" : "In progress");
+                    var open = sheet.button("run:" + run.id, run.quest.title(), () -> {
+                        openDetail();
+                        runId = run.id;
+                    });
+                    sheet.rows.add(new Row(run.quest.title(), info, 0, 0, open));
+                }
+                if (active.isEmpty()) sheet.description = "You have no active quests.";
             }
-            if (postings.isEmpty()) label(fresh, 13, Items.PAPER, "No available quests", List.of());
-            next(fresh, postings.size());
+            case INBOX -> {
+                sheet.heading = "Pending Rewards";
+                var parcels = runtime.ledger.state.parcels.values().stream()
+                        .filter(parcel -> parcel.recipient().equals(player.getUUID())).toList();
+                var rewards = parcels.stream().flatMap(parcel -> rewardLines(parcel.reward()).stream()).toList();
+                for (var reward : sheet.slice(rewards)) sheet.rows.add(new Row(reward, "", 0, 0, null));
+                if (rewards.isEmpty()) sheet.description = "You have no rewards to claim.";
+                else sheet.actions.add(sheet.button("claim", "Claim Rewards", () ->
+                        runtime.claim(player, message -> notice = message == null ? "" : message)));
+            }
         }
     }
 
-    private int pageStart(int size) {
-        page = Math.clamp(page, 0, Math.max(0, (size - 1) / PAGE_SIZE));
-        return page * PAGE_SIZE;
-    }
-
-    private void next(ItemStack[] fresh, int size) {
-        if ((page + 1) * PAGE_SIZE < size)
-            button(fresh, 53, Items.ARROW, "Next Page", List.of(), () -> page++);
-    }
-
-    private void renderPosting(ItemStack[] fresh) {
-        var offer = runtime.ledger.offers(board).stream().filter(o -> o.key().equals(selectedPosting)).findFirst().orElse(null);
-        if (offer == null) {
-            clearSelection();
-            renderList(fresh);
-            return;
-        }
+    private void renderPosting(Sheet sheet, QuestLedger.Offer offer) {
         var quest = offer.quest();
         var rules = quest.rules();
-        var facts = wrap(quest.description());
-        if (offer.rotating()) facts.add("Expires at board rotation.");
-        if (rules.originalBoard()) facts.add("Return to this board.");
-        if (rules.reputation() > 0) facts.add("Required reputation: " + rules.reputation());
-        if (rules.settlementRank() > 0) facts.add("Required settlement rank: " + rules.settlementRank());
-        if (!quest.prerequisites().isEmpty()) facts.add("Prerequisites: " + String.join(", ", quest.prerequisites()));
-        if (rules.timeLimitSeconds() > 0) facts.add("Time limit: " + rules.timeLimitSeconds() + "s");
-        description(fresh, quest.title(), facts);
-        for (int i = 0; i < quest.objectives().size(); i++) {
-            var objective = quest.objectives().get(i);
-            label(fresh, 9 + i, Items.PAPER, "Objective " + (i + 1), wrap(objective.label() + " ×" + objective.amount()));
+        sheet.heading = quest.title();
+        sheet.summary = offer.rotating() ? "Rotating job" : offer.contract() == null ? "Pinned quest" : "Funded contract";
+        if (section == Section.OVERVIEW) {
+            var details = new ArrayList<String>();
+            if (offer.rotating()) details.add("Expires when the board refreshes.");
+            if (rules.originalBoard()) details.add("Return to this board.");
+            if (rules.reputation() > 0) details.add("Required reputation: " + rules.reputation());
+            if (rules.settlementRank() > 0) details.add("Required settlement rank: " + rules.settlementRank());
+            if (!quest.prerequisites().isEmpty()) details.add("Prerequisites: " + String.join(", ", quest.prerequisites()));
+            if (rules.timeLimitSeconds() > 0) details.add("Time limit: " + rules.timeLimitSeconds() + " seconds");
+            sheet.description = description(quest.description(), details);
         }
-        var reward = rewardLines(quest.reward());
-        if (rules.party()) reward.add("Party distribution: " + rules.distribution());
-        rewards(fresh, reward);
-        if (rules.personal()) button(fresh, 38, Items.GREEN_WOOL, "Accept Personal Quest", List.of(), () -> accept(offer, false));
+        if (section == Section.OBJECTIVES) renderObjectives(sheet, quest, null);
+        if (section == Section.REWARDS) renderRewards(sheet, quest, rules.party());
+        if (rules.personal()) sheet.actions.add(sheet.button("accept-personal:" + offer.key() + ":" + quest.hashCode(), "Accept Personal",
+                () -> accept(offer, false)));
         if (rules.party()) {
             var party = runtime.ledger.preferred(player.getUUID());
-            if (party == null) label(fresh, 42, Items.GRAY_WOOL, "Party Quest", List.of("Join a party first."));
-            else button(fresh, 42, Items.CYAN_WOOL, "Accept Party Quest",
-                    List.of("Members: " + party.members().size(), "Provider: " + (party.ref().provider().equals("ffa")
-                            ? "Fantasy Feudalism Administration" : "FTB Teams")), () -> accept(offer, true));
+            if (party == null) sheet.actions.add(disabled("Accept Party", "Join a party first."));
+            else sheet.actions.add(sheet.button("accept-party:" + offer.key() + ":" + quest.hashCode() + ":" + party.ref(), "Accept Party",
+                    party.members().size() + " members · " + (party.ref().provider().equals("ffa")
+                            ? "Fantasy Feudalism Administration" : "FTB Teams"), () -> accept(offer, true)));
         }
         if (offer.contract() != null) {
             var escrow = quest.reward().items().getFirst();
-            var preview = QuestInventory.decode(player, escrow.stack());
-            if (!preview.isEmpty()) fresh[33] = preview.copyWithCount(Math.min(escrow.count(), preview.getMaxStackSize()));
+            if (section == Section.REWARDS) {
+                var item = QuestInventory.decode(player, escrow.stack());
+                sheet.preview = item.copyWithCount(Math.min(escrow.count(), item.getMaxStackSize()));
+            }
             var contract = runtime.ledger.state.contracts.get(offer.contract());
             if (contract != null && contract.owner().equals(player.getUUID()))
-                button(fresh, 44, Items.BARRIER, "Withdraw Unassigned Contract",
-                        List.of("Returns the escrow to your rewards."), () -> runtime.ledger.cancelContract(contract.id(), player.getUUID()));
+                sheet.actions.add(sheet.button("withdraw:" + contract.id(), "Withdraw", "Withdraw an unassigned contract and return its escrow.",
+                        () -> runtime.ledger.cancelContract(contract.id(), player.getUUID())));
         }
     }
 
     private void accept(QuestLedger.Offer offer, boolean party) {
         runtime.recover(player);
         var run = runtime.ledger.accept(board, offer.key(), player.getUUID(), party, QuestRuntime.now());
-        for (UUID member : run.members.keySet()) {
-            var online = runtime.server.getPlayerList().getPlayer(member);
+        for (UUID id : run.members.keySet()) {
+            var online = runtime.server.getPlayerList().getPlayer(id);
             if (online != null) QuestRuntime.message(online, "Quest accepted: " + run.quest.title());
         }
-        navigate(true);
-        selectedRun = run.id;
+        navigate(Page.LOG);
+        openDetail();
+        runId = run.id;
+        section = Section.OBJECTIVES;
     }
 
-    private void renderRun(ItemStack[] fresh) {
-        var run = runtime.ledger.state.runs.get(selectedRun);
-        if (run == null || !runtime.ledger.participating(run, player.getUUID())) {
-            clearSelection();
-            renderList(fresh);
-            return;
+    private void renderRun(Sheet sheet, Run run) {
+        var quest = run.quest;
+        sheet.heading = quest.title();
+        sheet.summary = run.party == null ? "Personal Quest" : "Party Quest · " + run.members.size() + " participants";
+        if (run.ready()) sheet.summary += " · Ready to turn in";
+        if (section == Section.OVERVIEW) {
+            var details = new ArrayList<String>();
+            if (run.party != null) details.add("Your contribution: " + run.members.get(player.getUUID()).contribution);
+            if (run.expires > 0) details.add("Time remaining: " + remaining(run.expires));
+            if (run.rotating) details.add("Board refresh in " + remaining(runtime.ledger.board(run.board).nextRotation));
+            if (quest.rules().originalBoard() || run.contract != null) {
+                var home = QuestRuntime.BoardLocation.parse(run.board);
+                var pos = home.position();
+                details.add("Return to " + home.dimension() + " · " + pos.getX() + ", " + pos.getY() + ", " + pos.getZ());
+            }
+            sheet.description = description(quest.description(), details);
         }
-        var facts = wrap(run.quest.description());
-        facts.add(run.party == null ? "Personal Quest" : "Party Quest · " + run.members.size() + " participants");
-        if (run.party != null) facts.add("Your contribution: " + run.members.get(player.getUUID()).contribution);
-        if (run.expires > 0) facts.add("Time remaining: " + remaining(run.expires));
-        if (run.rotating) facts.add("Board rotation: " + remaining(runtime.ledger.board(run.board).nextRotation));
-        if (run.quest.rules().originalBoard() || run.contract != null) {
-            var home = QuestRuntime.BoardLocation.parse(run.board);
-            var position = home.position();
-            facts.add("Return to " + home.dimension() + " · " + position.getX() + ", " + position.getY() + ", " + position.getZ());
-        }
-        description(fresh, run.quest.title(), facts);
-        for (int i = 0; i < run.targets.length; i++) {
-            int index = i;
-            var objective = run.quest.objectives().get(i);
-            var lore = wrap(objective.label());
-            lore.add(run.progress[i] + " / " + run.targets[i]);
-            if (!logOnly && run.open(i) && objective.acceptsItems()) {
-                lore.add("Click to submit supplies from your inventory.");
-                button(fresh, 9 + i, Items.HOPPER, "Submit Supplies", lore, () -> runtime.submit(player, run.id, index, board));
-            } else label(fresh, 9 + i, run.progress[i] >= run.targets[i] ? Items.LIME_DYE : Items.PAPER, "Objective " + (i + 1), lore);
-        }
-        rewards(fresh, rewardLines(run.quest.reward()));
-        if (!logOnly && run.ready() && ((!run.quest.rules().originalBoard() && run.contract == null) || run.board.equals(board)))
-            button(fresh, 40, Items.EMERALD, "Turn In Quest", List.of(), () -> {
+        if (section == Section.OBJECTIVES) renderObjectives(sheet, quest, run);
+        if (section == Section.REWARDS) renderRewards(sheet, quest, run.party != null);
+        if (!logOnly && run.ready() && ((!quest.rules().originalBoard() && run.contract == null) || run.board.equals(board)))
+            sheet.actions.add(sheet.button("turn-in:" + run.id, "Turn In Quest", () -> {
                 runtime.turnIn(player, run.id, board);
-                clearSelection();
-            });
-        button(fresh, 44, Items.BARRIER, confirmAbandon ? "Confirm Abandonment" : "Abandon Quest",
-                List.of("Removes this quest from your log."), () -> {
+                navigate(Page.INBOX);
+            }));
+        sheet.actions.add(sheet.button("abandon:" + run.id + ":" + confirmAbandon,
+                confirmAbandon ? "Confirm Abandon" : "Abandon Quest", "Removes this quest from your log.", () -> {
                     if (confirmAbandon) {
                         runtime.ledger.abandon(run.id, player.getUUID());
-                        clearSelection();
+                        closeDetail();
                     } else confirmAbandon = true;
-                });
+                }));
     }
 
-    private void navigate(boolean log) {
-        this.log = log;
-        page = 0;
-        clearSelection();
+    private void renderObjectives(Sheet sheet, QuestDefinition quest, Run run) {
+        var objectiveIndexes = java.util.stream.IntStream.range(0, quest.objectives().size()).boxed().toList();
+        for (int i : sheet.slice(objectiveIndexes)) {
+            var objective = quest.objectives().get(i);
+            int count = run == null ? 0 : run.progress[i];
+            int target = run == null ? objective.amount() : run.targets[i];
+            String info = count >= target ? "Complete" : run != null && !run.open(i) ? "Locked" : "";
+            Button submit = null;
+            if (run != null && run.open(i) && objective.acceptsItems()) {
+                submit = logOnly ? disabled("Submit", "Visit a quest board to submit supplies.")
+                        : sheet.button("submit:" + run.id + ":" + i, "Submit", "Submit supplies from your inventory.",
+                                () -> runtime.submit(player, run.id, i, board));
+            }
+            sheet.rows.add(new Row(objectiveLabel(objective), info, count, target, submit));
+        }
     }
 
-    private void clearSelection() {
-        selectedPosting = null;
-        selectedRun = null;
-        confirmAbandon = false;
-        descriptionPage = 0;
-        rewardPage = 0;
+    private static String objectiveLabel(QuestDefinition.Objective objective) {
+        if (!objective.clue().isBlank()) return objective.clue();
+        String target = objective.name();
+        if (target.isEmpty() && objective.target() != null) {
+            var key = ResourceLocation.parse(objective.target());
+            target = objective.acceptsItems() ? itemName(key)
+                    : BuiltInRegistries.ENTITY_TYPE.getOptional(key).map(type -> type.getDescription().getString())
+                            .orElse(key.toString());
+        }
+        return switch (objective.kind()) {
+            case HUNTING -> "Hunt " + target;
+            case EXTERMINATION -> "Exterminate " + target;
+            case GATHERING -> "Gather " + target;
+            case DELIVERY -> "Deliver " + target;
+            case EXPLORATION -> "Find the destination";
+            case BOUNTY -> "Defeat " + target;
+            case ESCORT -> target.isEmpty() ? "Escort the NPC" : "Escort " + target;
+            case DUNGEON -> "Defeat " + target + " in the dungeon";
+            case DEFEND -> "Defend against " + target;
+            case POPULATION -> "Increase the " + target + " population";
+        };
     }
 
-    private void description(ItemStack[] fresh, String title, List<String> lines) {
-        pagedLabel(fresh, 4, Items.WRITABLE_BOOK, title, lines, descriptionPage, page -> descriptionPage = page);
+    private static String itemName(ResourceLocation id) {
+        var type = BuiltInRegistries.ITEM.get(id);
+        return type == Items.AIR ? id.toString() : type.getDescription().getString();
     }
 
-    private void rewards(ItemStack[] fresh, List<String> lines) {
-        pagedLabel(fresh, 31, Items.GOLD_INGOT, "Rewards", lines, rewardPage, page -> rewardPage = page);
+    private void renderRewards(Sheet sheet, QuestDefinition quest, boolean party) {
+        if (party) sheet.summary += " · " + quest.rules().distribution().name().toLowerCase(java.util.Locale.ROOT) + " payout";
+        for (String reward : sheet.slice(rewardLines(quest.reward()))) sheet.rows.add(new Row(reward, "", 0, 0, null));
     }
 
-    private void pagedLabel(ItemStack[] fresh, int slot, Item item, String title, List<String> lines,
-            int requested, java.util.function.IntConsumer select) {
-        int pageSize = 14;
-        int last = Math.max(0, (lines.size() - 1) / pageSize);
-        int page = Math.min(requested, last);
-        int first = page * pageSize;
-        var visible = new ArrayList<>(lines.subList(first, Math.min(first + pageSize, lines.size())));
-        if (last > 0) visible.add("Page " + (page + 1) + " of " + (last + 1));
-        label(fresh, slot, item, title, visible);
-        if (page > 0) button(fresh, slot - 1, Items.ARROW, "Previous Page", List.of(), () -> select.accept(page - 1));
-        if (page < last) button(fresh, slot + 1, Items.ARROW, "Next Page", List.of(), () -> select.accept(page + 1));
-    }
-
-    private static ArrayList<String> rewardLines(QuestDefinition.Reward reward) {
+    private static List<String> rewardLines(QuestDefinition.Reward reward) {
         var lines = new ArrayList<String>();
-        reward.items().forEach(item -> lines.add(item.count() + " × " + item.item()));
+        reward.items().forEach(item -> lines.add(item.count() + " × " + itemName(ResourceLocation.parse(item.item()))));
         if (reward.experience() > 0) lines.add(reward.experience() + " XP");
         if (reward.denar() > 0) lines.add(reward.denar() + " Denar");
         if (!reward.commands().isEmpty()) lines.add("Additional server rewards");
         if (lines.isEmpty()) lines.add("No material reward");
         return lines;
+    }
+
+    private static String description(String text, List<String> details) {
+        if (details.isEmpty()) return text;
+        return (text.isBlank() ? "" : text + "\n\n") + String.join("\n", details);
+    }
+
+    private static Button disabled(String label, String help) { return new Button(-1, label, help); }
+
+    private void navigate(Page target) {
+        page = target;
+        closeDetail();
+        index = 0;
+    }
+
+    private void openDetail() {
+        listIndex = index;
+        index = 0;
+        section = Section.OVERVIEW;
+    }
+
+    private void closeDetail() {
+        if (section != Section.LIST) index = listIndex;
+        section = Section.LIST;
+        posting = null;
+        runId = null;
+        confirmAbandon = false;
     }
 
     private static String remaining(long deadline) {
@@ -307,33 +383,43 @@ final class QuestMenu extends ChestMenu {
                 : seconds / 60 + "m " + seconds % 60 + "s";
     }
 
-    private static ArrayList<String> wrap(String value) {
-        var result = new ArrayList<String>();
-        var line = new StringBuilder();
-        for (String word : value.split("\\s+")) {
-            if (word.isBlank()) continue;
-            if (line.length() > 0 && line.length() + word.length() > 62) {
-                result.add(line.toString());
-                line.setLength(0);
-            }
-            if (line.length() > 0) line.append(' ');
-            line.append(word);
+    private final class Sheet {
+        final List<Button> tabs = new ArrayList<>();
+        final List<Button> sections = new ArrayList<>();
+        final List<Row> rows = new ArrayList<>();
+        final List<Button> actions = new ArrayList<>();
+        final List<Control> controls = new ArrayList<>();
+        String heading = "";
+        String summary = "";
+        String description = "";
+        int pages = 1;
+        Button back;
+        Button previous;
+        Button next;
+        ItemStack preview = ItemStack.EMPTY;
+
+        Button button(String key, String label, Runnable action) { return button(key, label, "", action); }
+
+        Button button(String key, String label, String help, Runnable action) {
+            var button = new Button(controls.size(), label, help);
+            controls.add(new Control(key, action));
+            return button;
         }
-        if (line.length() > 0) result.add(line.toString());
-        return result;
-    }
 
-    private void button(ItemStack[] fresh, int slot, Item item, String name, List<String> body, Runnable action) {
-        label(fresh, slot, item, name, body);
-        actions[slot] = action;
-    }
+        <T> List<T> slice(List<T> entries) {
+            pages = Math.max(1, (entries.size() + PAGE_SIZE - 1) / PAGE_SIZE);
+            index = Math.clamp(index, 0, pages - 1);
+            if (index > 0) previous = button("previous:" + index, "<", "Previous page", () -> index--);
+            if (index + 1 < pages) next = button("next:" + index, ">", "Next page", () -> index++);
+            int start = index * PAGE_SIZE;
+            return entries.subList(start, Math.min(start + PAGE_SIZE, entries.size()));
+        }
 
-    private void label(ItemStack[] fresh, int slot, Item item, String name, List<String> body) {
-        var stack = new ItemStack(item);
-        stack.set(DataComponents.CUSTOM_NAME, Component.literal(name).withStyle(style -> style.withItalic(false)));
-        List<Component> lines = body.stream().limit(28).<Component>map(s -> Component.literal(s)
-                .withStyle(style -> style.withItalic(false).withColor(ChatFormatting.GRAY))).toList();
-        stack.set(DataComponents.LORE, new ItemLore(lines));
-        fresh[slot] = stack;
+        QuestBoardView snapshot() {
+            ItemStack icon = view != null && ItemStack.matches(view.preview(), preview) ? view.preview() : preview;
+            return new QuestBoardView(containerId, revision, page, section, heading, summary, description, notice,
+                    index + 1, pages, List.copyOf(tabs), List.copyOf(sections), List.copyOf(rows), List.copyOf(actions),
+                    back, previous, next, icon);
+        }
     }
 }

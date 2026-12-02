@@ -1,12 +1,12 @@
 # Quest Board features
 
-Version 0.1.1 supports Minecraft 1.21.1 and NeoForge 21.1.262 or later in the 21.1 series. Install the mod on the server and each player's client.
+Version 0.1.2 supports Minecraft 1.21.1 and NeoForge 21.1.262 or later in the 21.1 series. Install the mod on the server and each player's client.
 
 ## Boards and the quest log
 
 - A custom 3×2 board uses the supplied Blockbench model and texture. It faces the player on placement, and players can click any of its six parts.
 - The board has its own **Quest Board** creative tab and icon. It is also in **Functional Blocks**. Operators can place and break it. Its item ID is `ffb:quest_board`.
-- Players can browse quests, read objectives and rewards, check deadlines, and choose a personal or party quest when both acceptance modes are enabled.
+- A dedicated screen has clickable **Available Quests**, **Quest Log**, and **Rewards** tabs, plus **Overview**, **Objectives**, and **Quest Rewards** pages for each quest. Players can read quest details, check deadlines, and choose a personal or party quest when both acceptance modes are enabled.
 - The quest log shows active objectives, progress, party contributions, and quests ready to turn in. Players can open it from anywhere and abandon a quest from the log.
 - Players submit supplies and turn in completed quests at a board. Rewards go to a persistent inbox that players can claim at the board or through a command. Offline members can claim when they return. Items that don't fit stay pending.
 
@@ -72,7 +72,7 @@ With Mercenaries installed and settlement integration enabled, the board reads e
 - The posting shows the escrowed reward. A solo player or one party can accept it. Party participants split the one funded payout.
 - Workers can claim their reward after turn-in, and owners can claim submitted supplies.
 - Owners can withdraw unassigned contracts. When a contract expires or its board is destroyed, the owner can reclaim the escrow and contributors can reclaim deposited supplies.
-- Known issue in 0.1.1. Manually abandoning a funded contract as its last participant does not return supplies already deposited.
+- Known issue. Manually abandoning a funded contract as its last participant does not return supplies already deposited.
 
 ## Commands and files
 

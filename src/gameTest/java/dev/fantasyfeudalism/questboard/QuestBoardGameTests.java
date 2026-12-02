@@ -14,7 +14,6 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.flag.FeatureFlags;
-import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -74,21 +73,45 @@ public final class QuestBoardGameTests {
         }
         player.getInventory().setItem(1, new ItemStack(Items.IRON_INGOT, 8));
         var menu = (QuestMenu) player.containerMenu;
-        menu.clicked(0, 0, ClickType.QUICK_MOVE, player);
-        test.assertTrue(services.ledger.active(player.getUUID()).isEmpty(), "Shift click executed a quest action");
-        menu.clicked(0, 0, ClickType.PICKUP, player);
-        menu.clicked(38, 0, ClickType.PICKUP, player);
+        var listing = menu.view();
+        var data = new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(),
+                level.registryAccess(), net.neoforged.neoforge.network.connection.ConnectionType.NEOFORGE);
+        try {
+            QuestBoardView.CODEC.encode(data, listing);
+            test.assertTrue(listing.equals(QuestBoardView.CODEC.decode(data)), "The client packet changed the page contents");
+            test.assertTrue(!data.isReadable(), "The client packet left unread data");
+        } finally {
+            data.release();
+        }
+        test.assertTrue(listing.page() == QuestBoardView.Page.AVAILABLE, "The board did not open on the available quests page");
+        var opening = new QuestBoardView.Click(menu.containerId, listing.revision(), listing.rows().getFirst().button().id());
+        menu.handle(opening, player);
+        test.assertTrue(menu.view().section() == QuestBoardView.Section.OVERVIEW, "A quest did not open its overview");
+        var current = menu.view();
+        menu.handle(opening, player);
+        test.assertTrue(current.equals(menu.view()), "A stale click changed the visible page");
+        menu.handle(new QuestBoardView.Click(menu.containerId + 1, current.revision(), current.actions().getFirst().id()), player);
+        test.assertTrue(services.ledger.active(player.getUUID()).isEmpty(), "A click for the wrong menu accepted a quest");
+        press(menu, player, menu.view().sections(), "Objectives");
+        test.assertTrue(menu.view().rows().getFirst().target() == 8, "The objective page did not list the requested items");
+        press(menu, player, menu.view().sections(), "Quest Rewards");
+        test.assertTrue(menu.view().rows().size() == 2, "The reward page did not list the items and XP");
+        press(menu, player, menu.view().actions(), "Accept Personal");
+        test.assertTrue(menu.view().page() == QuestBoardView.Page.LOG
+                && menu.view().section() == QuestBoardView.Section.OBJECTIVES, "Acceptance did not open the active objectives");
         test.assertTrue(services.ledger.active(player.getUUID()).size() == 1, "Personal quest was not accepted");
-        menu.clicked(9, 0, ClickType.PICKUP, player);
+        click(menu, player, menu.view().rows().getFirst().button());
         test.assertTrue(services.ledger.active(player.getUUID()).getFirst().ready(), "Supply submission did not finish the task");
         test.assertTrue(player.getInventory().getItem(1).isEmpty(), "Submitted items stayed in inventory");
-        menu.clicked(40, 0, ClickType.PICKUP, player);
+        press(menu, player, menu.view().actions(), "Turn In Quest");
         test.assertTrue(services.ledger.active(player.getUUID()).isEmpty(), "Quest was not removed at turn-in");
-        test.assertTrue(services.hasRewards(player.getUUID()), "Turn-in did not record a payout");
-        menu.clicked(50, 0, ClickType.PICKUP, player);
+        test.assertTrue(services.hasRewards(player.getUUID()) && menu.view().page() == QuestBoardView.Page.INBOX,
+                "Turn-in did not record a payout and open the inbox");
+        var claim = new QuestBoardView.Click(menu.containerId, menu.view().revision(), menu.view().actions().getFirst().id());
+        menu.handle(claim, player);
         test.assertTrue(player.getInventory().countItem(Items.EMERALD) == 3, "Payout items were not delivered");
         test.assertTrue(player.totalExperience == 12, "Payout experience was not delivered");
-        menu.clicked(50, 0, ClickType.PICKUP, player);
+        menu.handle(claim, player);
         test.assertTrue(player.getInventory().countItem(Items.EMERALD) == 3, "Payout was duplicated");
         level.destroyBlock(QuestBoardBlock.part(anchor, facing, 5), false);
         for (int part = 0; part < 6; part++)
@@ -379,6 +402,14 @@ public final class QuestBoardGameTests {
             runtime.ledger.removeBoard(delivery);
             level.getServer().getPlayerList().remove(player);
         });
+    }
+
+    private static void press(QuestMenu menu, ServerPlayer player, List<QuestBoardView.Button> buttons, String label) {
+        click(menu, player, buttons.stream().filter(button -> button.label().equals(label)).findFirst().orElseThrow());
+    }
+
+    private static void click(QuestMenu menu, ServerPlayer player, QuestBoardView.Button button) {
+        menu.handle(new QuestBoardView.Click(menu.containerId, menu.view().revision(), button.id()), player);
     }
 
     private static int itemCount(QuestLedger ledger, UUID player) {

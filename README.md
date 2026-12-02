@@ -11,7 +11,7 @@ A standalone NeoForge mod for Minecraft **1.21.1** and NeoForge **21.1.262** or 
 3. The first launch writes `config/ffb/quest-board.json` with a sample board profile and postings. Edit this file, then use `/questboard reload` to validate and load it.
 4. Look at a board and use `/questboard bind <profile>` to assign it a custom profile. Each placed board has its own rotation schedule. Use `templateCount: 0` for a board with only pinned quests.
 
-Players browse postings, accept a personal or party quest, and use **Quest Log** to check progress. At a board, click **Submit Supplies**, **Turn In Quest**, then **Claim Rewards** as applicable. `/questboard log` opens the journal from anywhere. `/questboard claim` collects pending rewards. Items that do not fit stay in the reward inbox. Rewards for offline participants are waiting when they return.
+The Quest Board screen has **Available Quests**, **Quest Log**, and **Rewards** tabs. Open a quest for separate **Overview**, **Objectives**, and **Quest Rewards** pages. Use the page arrows for longer lists, and scroll long descriptions with the mouse wheel or Page Up and Page Down. Players can accept a personal or party quest and follow its progress in the log. At a board, click **Submit Supplies**, **Turn In Quest**, then **Claim Rewards** as applicable. `/questboard log` opens the journal from anywhere. `/questboard claim` collects pending rewards. Items that do not fit stay in the reward inbox. Rewards for offline participants are waiting when they return.
 
 ## Parties
 
