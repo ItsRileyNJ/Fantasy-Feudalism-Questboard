@@ -1,6 +1,6 @@
 # Quest Board features
 
-Version 0.1.2 supports Minecraft 1.21.1 and NeoForge 21.1.262 or later in the 21.1 series. Install the mod on the server and each player's client.
+Version 0.1.3 supports Minecraft 1.21.1 and NeoForge 21.1.262 or later in the 21.1 series. Install the mod on the server and each player's client.
 
 ## Boards and the quest log
 
@@ -29,7 +29,7 @@ A quest can use one or multiple objectives. Admins can require earlier quests, u
 
 ## Postings, rotation, and eligibility
 
-- Boards can offer handwritten, pinned quests and draw rotating jobs from configurable templates. Each board has a profile and its own rotation schedule. Profiles set pinned quests, eligible templates, the number selected, and the refresh interval.
+- Boards can offer handwritten, pinned quests and draw rotating jobs from configurable templates. Each board has a profile and its own rotation schedule. Profiles set pinned quests, eligible templates, the number selected, and the refresh interval. A board never offers two quests with overlapping requirements. If there are too few distinct templates, it posts fewer jobs.
 - Quest chains, sequential objectives, clues, escorts, and UUID-specific tasks are admin-authored.
 - Active rotating quests fail on refresh, including jobs completed but awaiting turn-in. Online participants see **“Quest failed and removed from quest log.”** in chat. Offline participants see the message on their next login. Pinned quests and rewards earned through completed turn-ins survive the refresh.
 - An individual deadline can start when a player accepts a quest. Destroying a board fails its outstanding quests.
@@ -42,7 +42,7 @@ A quest can use one or multiple objectives. Admins can require earlier quests, u
 | Recurring | Becomes repeatable for a player after the configured cooldown. |
 | Limited | Closes after the posting reaches its total completion limit. |
 
-The sample board pins **A Job for the Smith** and draws up to two jobs every 24 hours. The pool includes skeleton hunting, iron and bread requests, and a Night Watch job for higher-ranked settlements.
+The sample board pins **A Job for the Smith** and draws up to two jobs every 24 hours. The pool includes skeleton hunting, coal and bread requests, and a Night Watch job for higher-ranked settlements.
 
 ## Personal and party quests
 
@@ -50,7 +50,7 @@ The sample board pins **A Job for the Smith** and draws up to two jobs every 24 
 - Party quests use FTB Teams first and fall back to the player's Fantasy Feudalism Administration 0.13.0+ party. The board uses existing party IDs, members, and leaders. Accepted quests stay with their original party and provider.
 - Participants share progress. Any participating member can contribute, view progress, and turn in the completed quest. A member leaving the party loses access to its shared quests and retains personal quests. Changing leaders preserves progress. Disbanding fails the shared quest. An unavailable provider pauses access until the board can verify membership.
 - Late joining defaults to off. When enabled, a new member chooses to join before objectives are complete and must contribute one objective unit or the configured minimum, whichever is higher, to earn rewards or completion credit.
-- Admins can configure party size limits, minimum contribution, a radius requiring a nearby teammate, objective scaling, and reward scaling. Both scaling switches default to off and use the party's initial roster size when enabled.
+- Admins can configure party size limits, minimum contribution, a radius requiring a nearby teammate, and optional reward scaling. Countable objectives require three times their base amount for solo players, multiplied by the initial party size for group quests. Unique one-time objectives remain single completions. Existing accepted quests retain their saved targets.
 
 ## Rewards
 

@@ -218,7 +218,8 @@ final class QuestMenu extends AbstractContainerMenu {
             if (rules.settlementRank() > 0) details.add("Required settlement rank: " + rules.settlementRank());
             if (!quest.prerequisites().isEmpty()) details.add("Prerequisites: " + String.join(", ", quest.prerequisites()));
             if (rules.timeLimitSeconds() > 0) details.add("Time limit: " + rules.timeLimitSeconds() + " seconds");
-            sheet.description = description(quest.description(), details);
+            details.add("See Objectives for required counts. Party quests scale with member count.");
+            sheet.description = description(quest, details);
         }
         if (section == Section.OBJECTIVES) renderObjectives(sheet, quest, null);
         if (section == Section.REWARDS) renderRewards(sheet, quest, rules.party());
@@ -227,7 +228,8 @@ final class QuestMenu extends AbstractContainerMenu {
         if (rules.party()) {
             var party = runtime.ledger.preferred(player.getUUID());
             if (party == null) sheet.actions.add(disabled("Accept Party", "Join a party first."));
-            else sheet.actions.add(sheet.button("accept-party:" + offer.key() + ":" + quest.hashCode() + ":" + party.ref(), "Accept Party",
+            else sheet.actions.add(sheet.button("accept-party:" + offer.key() + ":" + quest.hashCode() + ":" + party.ref()
+                            + ":" + party.members().stream().sorted().toList(), "Accept Party",
                     party.members().size() + " members · " + (party.ref().provider().equals("ffa")
                             ? "Fantasy Feudalism Administration" : "FTB Teams"), () -> accept(offer, true)));
         }
@@ -272,7 +274,7 @@ final class QuestMenu extends AbstractContainerMenu {
                 var pos = home.position();
                 details.add("Return to " + home.dimension() + " · " + pos.getX() + ", " + pos.getY() + ", " + pos.getZ());
             }
-            sheet.description = description(quest.description(), details);
+            sheet.description = description(quest, details);
         }
         if (section == Section.OBJECTIVES) renderObjectives(sheet, quest, run);
         if (section == Section.REWARDS) renderRewards(sheet, quest, run.party != null);
@@ -292,11 +294,17 @@ final class QuestMenu extends AbstractContainerMenu {
 
     private void renderObjectives(Sheet sheet, QuestDefinition quest, Run run) {
         var objectiveIndexes = java.util.stream.IntStream.range(0, quest.objectives().size()).boxed().toList();
+        var party = run == null && quest.rules().party() ? runtime.ledger.preferred(player.getUUID()) : null;
         for (int i : sheet.slice(objectiveIndexes)) {
             var objective = quest.objectives().get(i);
             int count = run == null ? 0 : run.progress[i];
-            int target = run == null ? objective.amount() : run.targets[i];
+            int target = run == null ? objective.requiredAmount(1) : run.targets[i];
             String info = count >= target ? "Complete" : run != null && !run.open(i) ? "Locked" : "";
+            if (party != null && validPartySize(quest.rules(), party)) {
+                int partyTarget = objective.requiredAmount(party.members().size());
+                if (!quest.rules().personal()) target = partyTarget;
+                else if (partyTarget != target) info = "· Party ×" + partyTarget;
+            }
             Button submit = null;
             if (run != null && run.open(i) && objective.acceptsItems()) {
                 submit = logOnly ? disabled("Submit", "Visit a quest board to submit supplies.")
@@ -305,6 +313,11 @@ final class QuestMenu extends AbstractContainerMenu {
             }
             sheet.rows.add(new Row(objectiveLabel(objective), info, count, target, submit));
         }
+    }
+
+    private static boolean validPartySize(QuestDefinition.Rules rules, QuestLedger.Party party) {
+        int size = party.members().size();
+        return size >= rules.minParty() && size <= rules.maxParty();
     }
 
     private static String objectiveLabel(QuestDefinition.Objective objective) {
@@ -350,7 +363,14 @@ final class QuestMenu extends AbstractContainerMenu {
         return lines;
     }
 
-    private static String description(String text, List<String> details) {
+    private static String description(QuestDefinition quest, List<String> details) {
+        String text = switch (quest.description()) {
+            case "Bring the smith eight iron ingots. Submit them at the board and then turn in the posting." ->
+                    "Bring the smith the requested iron ingots. Submit them at the board and then turn in the posting.";
+            case "Put eight skeletons to rest before the board rotates." -> "Put the requested skeletons to rest before the board rotates.";
+            case "Deal with twenty zombies before they can reach the town." -> "Deal with the zombies before they can reach the town.";
+            default -> quest.description();
+        };
         if (details.isEmpty()) return text;
         return (text.isBlank() ? "" : text + "\n\n") + String.join("\n", details);
     }

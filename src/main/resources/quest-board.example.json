@@ -3,7 +3,7 @@
   "boards": {
     "default": {
       "pinned": ["first_contract"],
-      "templates": ["bone_bounty", "supply_iron", "field_rations", "town_guard"],
+      "templates": ["bone_bounty", "supply_coal", "field_rations", "town_guard"],
       "rotationSeconds": 86400,
       "templateCount": 2
     }
@@ -12,7 +12,7 @@
     {
       "id": "first_contract",
       "title": "A Job for the Smith",
-      "description": "Bring the smith eight iron ingots. Submit them at the board and then turn in the posting.",
+      "description": "Bring the smith the requested iron ingots. Submit them at the board and then turn in the posting.",
       "objectives": [{"kind": "GATHERING", "target": "minecraft:iron_ingot", "amount": 8}],
       "reward": {"items": [{"item": "minecraft:emerald", "count": 3}], "experience": 12},
       "rules": {"availability": "ONE_TIME", "distribution": "INDIVIDUAL", "originalBoard": true}
@@ -22,16 +22,16 @@
     {
       "id": "bone_bounty",
       "title": "Skeleton Bounty",
-      "description": "Put eight skeletons to rest before the board rotates.",
+      "description": "Put the requested skeletons to rest before the board rotates.",
       "objectives": [{"kind": "HUNTING", "target": "minecraft:skeleton", "amount": 8}],
       "reward": {"items": [{"item": "minecraft:emerald", "count": 6}], "experience": 20},
       "rules": {"availability": "RECURRING", "cooldownSeconds": 86400, "distribution": "SHARED"}
     },
     {
-      "id": "supply_iron",
-      "title": "Iron for the Smith",
-      "description": "The smith is running low. Bring a shipment of iron ingots.",
-      "objectives": [{"kind": "GATHERING", "target": "minecraft:iron_ingot", "amount": 32}],
+      "id": "supply_coal",
+      "title": "Coal for the Smith",
+      "description": "The smith is running low. Bring a shipment of coal.",
+      "objectives": [{"kind": "GATHERING", "target": "minecraft:coal", "amount": 32}],
       "reward": {"items": [{"item": "minecraft:emerald", "count": 12}], "experience": 30},
       "rules": {"availability": "RECURRING", "cooldownSeconds": 86400}
     },
@@ -46,7 +46,7 @@
     {
       "id": "town_guard",
       "title": "Night Watch Contract",
-      "description": "Deal with twenty zombies before they can reach the town.",
+      "description": "Deal with the zombies before they can reach the town.",
       "objectives": [{"kind": "HUNTING", "target": "minecraft:zombie", "amount": 20}],
       "reward": {"items": [{"item": "minecraft:emerald", "count": 20}], "experience": 50},
       "rules": {"availability": "RECURRING", "cooldownSeconds": 86400, "settlementRank": 2, "distribution": "CONTRIBUTION"}

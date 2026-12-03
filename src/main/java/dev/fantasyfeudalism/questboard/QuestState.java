@@ -64,7 +64,7 @@ final class QuestState {
     }
 
     static final class Member {
-        int contribution;
+        long contribution;
         boolean late;
     }
 

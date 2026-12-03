@@ -186,10 +186,7 @@ final class QuestBoardScreen extends AbstractContainerScreen<QuestMenu> {
             if (row.button() == null || row.target() > 0) {
                 graphics.drawString(font, abbreviate(row.title(), titleWidth(row)), 16, y + 4, TEXT, false);
             }
-            String status = row.target() > 0
-                    ? (drawn.page() == QuestBoardView.Page.AVAILABLE ? "×" + row.target() : row.progress() + "/" + row.target())
-                            + (row.summary().isEmpty() ? "" : " " + row.summary())
-                    : row.summary();
+            String status = status(row);
             int end = row.button() != null && row.target() > 0 ? imageWidth - 74 : imageWidth - 16;
             int color = row.target() > 0 && row.progress() >= row.target() ? 0xff25552b : MUTED;
             graphics.drawString(font, status, end - font.width(status), y + 4, color, false);
@@ -232,11 +229,20 @@ final class QuestBoardScreen extends AbstractContainerScreen<QuestMenu> {
     private int maxScroll() { return Math.max(0, description.size() - visibleLines()); }
 
     private int titleWidth(QuestBoardView.Row row) {
-        if (row.target() == 0) return imageWidth - 31 - (row.summary().isBlank() ? 0 : font.width(row.summary()) + 9);
+        if (row.target() == 0) {
+            int status = row.button() == null ? 0 : font.width(drawn.page() == QuestBoardView.Page.AVAILABLE
+                    ? "Funded contract" : "Personal · Ready to turn in") + 9;
+            return imageWidth - 31 - status;
+        }
         int controls = row.button() == null ? 24 : 82;
-        int progress = Math.max(font.width(row.progress() + "/" + row.target() + " " + row.summary()),
-                font.width("×" + row.target()));
+        int progress = font.width(status(row));
         return imageWidth - controls - progress - 20;
+    }
+
+    private String status(QuestBoardView.Row row) {
+        if (row.target() == 0) return row.summary();
+        String count = drawn.page() == QuestBoardView.Page.AVAILABLE ? "×" + row.target() : row.progress() + "/" + row.target();
+        return row.summary().isEmpty() ? count : count + " " + row.summary();
     }
 
     private String abbreviate(String text, int width) {

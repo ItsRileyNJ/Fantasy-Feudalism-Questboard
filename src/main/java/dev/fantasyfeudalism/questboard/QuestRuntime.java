@@ -341,13 +341,16 @@ final class QuestRuntime implements QuestLedger.Eligibility {
                 "Supply request from " + player.getGameProfile().getName() + ". The item reward is held by the board.",
                 List.of(new Objective(Kind.GATHERING, item, amount, "", null, null, "")),
                 new Reward(List.of(payout), 0, 0, List.of()),
-                new Rules(true, true, 1, 32, false, false, 0, 0, false,
+                new Rules(true, true, 1, 32, false, 0, 0, false,
                         Availability.PERMANENT, Distribution.SHARED, 0, 0, 0, 0, true, 0, 0),
                 List.of(), false);
+        if (!ledger.uniqueContract(board, definition))
+            throw new IllegalArgumentException("This board already has a quest with the same requirements.");
         var contract = new Contract(id, board, player.getUUID(), now() + seconds * 1000L, definition);
         begin(player, new Transfer(UUID.randomUUID(), player.getUUID(), TransferKind.FUNDING,
                 debit.slots(), null, 0, debit.items(), contract, null, null, 0));
-        message(player, "Contract posted and funded.");
+        message(player, "Contract posted and funded. Required supplies: " + definition.objectives().getFirst().requiredAmount(1)
+                + " per participating player.");
     }
 
     private void begin(ServerPlayer player, Transfer transfer) {
@@ -391,7 +394,8 @@ final class QuestRuntime implements QuestLedger.Eligibility {
             }
             case FUNDING -> {
                 var contract = transfer.contract();
-                if (contract.expires() <= now() || !ledger.state.boards.containsKey(contract.board()))
+                if (contract.expires() <= now() || !ledger.state.boards.containsKey(contract.board())
+                        || !ledger.uniqueContract(contract.board(), contract.quest()))
                     ledger.parcel(contract.owner(), contract.quest().reward());
                 else ledger.state.contracts.put(contract.id(), contract);
             }

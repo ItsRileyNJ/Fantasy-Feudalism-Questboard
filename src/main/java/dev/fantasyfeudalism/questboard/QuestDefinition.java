@@ -6,6 +6,7 @@ import java.util.regex.Pattern;
 
 public record QuestDefinition(String id, String title, String description, List<Objective> objectives,
         Reward reward, Rules rules, List<String> prerequisites, boolean sequential) {
+    private static final int MINIMUM_DIFFICULTY = 3;
     private static final Pattern ID = Pattern.compile("[a-z0-9][a-z0-9_.-]{0,63}");
     private static final Pattern RESOURCE = Pattern.compile("[a-z0-9_.-]+:[a-z0-9_./-]+");
 
@@ -62,6 +63,27 @@ public record QuestDefinition(String id, String title, String description, List<
             if (kind == Kind.ESCORT && entity == null) throw new IllegalArgumentException("Escort requires an NPC UUID");
         }
 
+        int requiredAmount(int partySize) {
+            // Named single bounties, NPCs and locations represent unique completions.
+            boolean unique = switch (kind) {
+                case EXPLORATION, ESCORT -> true;
+                case BOUNTY -> entity != null || amount == 1;
+                case HUNTING, EXTERMINATION, DUNGEON, DEFEND -> entity != null;
+                default -> false;
+            };
+            return unique ? 1 : Math.multiplyExact(Math.multiplyExact(amount, MINIMUM_DIFFICULTY), partySize);
+        }
+
+        String requirementKey() {
+            return switch (kind) {
+                case GATHERING, DELIVERY -> "item:" + target;
+                case HUNTING, EXTERMINATION, BOUNTY, DUNGEON, DEFEND -> "kill:" + target;
+                case POPULATION -> "population:" + target;
+                case ESCORT -> "escort:" + entity;
+                case EXPLORATION -> "location:" + area.dimension() + ":" + area.x() + ":" + area.y() + ":" + area.z();
+            };
+        }
+
         boolean acceptsItems() {
             return kind == Kind.GATHERING || kind == Kind.DELIVERY;
         }
@@ -101,10 +123,10 @@ public record QuestDefinition(String id, String title, String description, List<
     }
 
     public record Rules(Boolean personal, Boolean party, int minParty, int maxParty,
-            boolean scaleObjectives, boolean scaleRewards, int minContribution, int radius, boolean lateJoin,
+            boolean scaleRewards, int minContribution, int radius, boolean lateJoin,
             Availability availability, Distribution distribution, long cooldownSeconds, long timeLimitSeconds,
             int maxAccepted, int completionLimit, boolean originalBoard, int reputation, int settlementRank) {
-        public static final Rules DEFAULT = new Rules(true, true, 1, 32, false, false, 0, 0, false,
+        public static final Rules DEFAULT = new Rules(true, true, 1, 32, false, 0, 0, false,
                 Availability.PERMANENT, Distribution.INDIVIDUAL, 0, 0, 0, 0, false, 0, 0);
 
         public Rules {

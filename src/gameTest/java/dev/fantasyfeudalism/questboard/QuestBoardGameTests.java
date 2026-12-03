@@ -71,7 +71,7 @@ public final class QuestBoardGameTests {
             piece.useWithoutItem(level, player, new BlockHitResult(Vec3.atCenterOf(position), facing, position, false));
             test.assertTrue(player.containerMenu instanceof QuestMenu, "Part " + part + " did not open the board");
         }
-        player.getInventory().setItem(1, new ItemStack(Items.IRON_INGOT, 8));
+        player.getInventory().setItem(1, new ItemStack(Items.IRON_INGOT, 24));
         var menu = (QuestMenu) player.containerMenu;
         var listing = menu.view();
         var data = new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(),
@@ -93,7 +93,7 @@ public final class QuestBoardGameTests {
         menu.handle(new QuestBoardView.Click(menu.containerId + 1, current.revision(), current.actions().getFirst().id()), player);
         test.assertTrue(services.ledger.active(player.getUUID()).isEmpty(), "A click for the wrong menu accepted a quest");
         press(menu, player, menu.view().sections(), "Objectives");
-        test.assertTrue(menu.view().rows().getFirst().target() == 8, "The objective page did not list the requested items");
+        test.assertTrue(menu.view().rows().getFirst().target() == 24, "The objective page did not list the requested items");
         press(menu, player, menu.view().sections(), "Quest Rewards");
         test.assertTrue(menu.view().rows().size() == 2, "The reward page did not list the items and XP");
         press(menu, player, menu.view().actions(), "Accept Personal");
@@ -126,7 +126,7 @@ public final class QuestBoardGameTests {
         var parties = new FixtureParties();
         parties.set(A, Set.of(A, B));
         var pinned = quest("pinned", Rules.DEFAULT, List.of());
-        var rotating = quest("rotating", Rules.DEFAULT, List.of());
+        var rotating = hunt("rotating", "minecraft:skeleton", Rules.DEFAULT, List.of());
         var catalog = new QuestCatalog(false, Map.of("default", new QuestCatalog.BoardConfig(
                 List.of(pinned.id()), List.of(rotating.id()), 60, 1)), List.of(pinned), List.of(rotating));
         Path path = Files.createTempDirectory("ffb-gametest").resolve("state.json");
@@ -136,7 +136,7 @@ public final class QuestBoardGameTests {
         var partyRun = ledger.accept(BOARD, key(ledger, rotating), A, true, 100);
         var personal = ledger.accept(BOARD, key(ledger, pinned), B, false, 100);
         test.assertTrue(!ledger.progress(partyRun, 0, C, 3), "An outsider contributed");
-        ledger.progress(partyRun, 0, B, 3);
+        ledger.progress(partyRun, 0, B, 18);
         ledger.progress(personal, 0, B, 1);
         ledger.save();
         ledger = new QuestLedger(path, catalog, parties, zeroRules());
@@ -156,14 +156,14 @@ public final class QuestBoardGameTests {
         for (var mode : Distribution.values()) {
             var parties = new FixtureParties();
             parties.set(A, Set.of(A, B));
-            var quest = quest("party", rules(mode, false, false, false, 0, Availability.PERMANENT, 0, 0), List.of());
+            var quest = quest("party", rules(mode, false, false, 0, Availability.PERMANENT, 0, 0), List.of());
             var ledger = ledger(parties, quest);
             var run = ledger.accept(BOARD, key(ledger, quest), A, true, 10);
-            test.assertTrue(run.targets[0] == 3, "Party scaling was enabled by default");
+            test.assertTrue(run.targets[0] == 18, "A two-person party did not receive six times the base objective");
             parties.set(B, Set.of(A, B, C));
             test.assertTrue(!ledger.participating(run, C), "A new member was enrolled without consent");
-            test.assertTrue(ledger.progress(run, 0, A, 2), "First participant could not contribute");
-            test.assertTrue(ledger.progress(run, 0, B, 1), "Second participant could not contribute");
+            test.assertTrue(ledger.progress(run, 0, A, 12), "First participant could not contribute");
+            test.assertTrue(ledger.progress(run, 0, B, 6), "Second participant could not contribute");
             ledger.turnIn(run.id, BOARD, A, 20);
             int first = itemCount(ledger, A);
             int second = itemCount(ledger, B);
@@ -184,19 +184,19 @@ public final class QuestBoardGameTests {
     public static void departureLateJoinAndProviderLoss(GameTestHelper test) throws Exception {
         var parties = new FixtureParties();
         parties.set(A, Set.of(A, B));
-        var quest = quest("party", rules(Distribution.INDIVIDUAL, true, true, true, 0, Availability.PERMANENT, 0, 0), List.of());
-        var other = quest("other", Rules.DEFAULT, List.of());
+        var quest = quest("party", rules(Distribution.INDIVIDUAL, true, true, 0, Availability.PERMANENT, 0, 0), List.of());
+        var other = hunt("other", "minecraft:skeleton", Rules.DEFAULT, List.of());
         var ledger = ledger(parties, quest, other);
         var solo = ledger.accept(BOARD, key(ledger, other), B, false, 10);
         var work = ledger.accept(BOARD, key(ledger, quest), A, true, 10);
-        test.assertTrue(work.targets[0] == 6, "Enabled objective scaling did not use acceptance roster");
+        test.assertTrue(work.targets[0] == 18, "Enabled objective scaling did not use acceptance roster");
         ledger.progress(work, 0, A, 4);
         parties.set(A, Set.of(A, C));
         ledger.tick(20);
         test.assertTrue(!ledger.participating(work, B) && ledger.participating(solo, B), "Leaving a party affected the wrong quests");
         var joined = ledger.accept(BOARD, key(ledger, quest), C, true, 20);
         test.assertTrue(joined.id.equals(work.id) && joined.progress[0] == 4, "Joining a quest reset progress");
-        ledger.progress(work, 0, A, 2);
+        ledger.progress(work, 0, A, 14);
         parties.available = false;
         ledger.tick(21);
         test.assertTrue(ledger.state.runs.containsKey(work.id) && !ledger.participating(work, A),
@@ -211,19 +211,19 @@ public final class QuestBoardGameTests {
     @GameTest(template = "empty")
     public static void limitsChainsAndRefunds(GameTestHelper test) throws Exception {
         var parties = new FixtureParties();
-        var first = quest("first", rules(Distribution.INDIVIDUAL, false, false, false, 0, Availability.LIMITED, 1, 0), List.of());
-        var second = quest("second", Rules.DEFAULT, List.of(first.id()));
+        var first = quest("first", rules(Distribution.INDIVIDUAL, false, false, 0, Availability.LIMITED, 1, 0), List.of());
+        var second = hunt("second", "minecraft:skeleton", Rules.DEFAULT, List.of(first.id()));
         var ledger = ledger(parties, first, second);
         invalid(test, () -> ledger.accept(BOARD, key(ledger, second), A, false, 1));
         var run = ledger.accept(BOARD, key(ledger, first), A, false, 1);
         invalid(test, () -> ledger.accept(BOARD, key(ledger, first), B, false, 1));
-        ledger.progress(run, 0, A, 3);
+        ledger.progress(run, 0, A, 9);
         ledger.turnIn(run.id, BOARD, A, 5);
         test.assertTrue(ledger.offers(BOARD).stream().noneMatch(o -> o.quest().id().equals(first.id())), "Completed limited quest was not hidden");
         var unlocked = ledger.accept(BOARD, key(ledger, second), A, false, 5);
         test.assertTrue(unlocked != null, "Prerequisite completion did not unlock the next quest");
         UUID contractId = UUID.randomUUID();
-        var contractQuest = quest("contract", Rules.DEFAULT, List.of());
+        var contractQuest = hunt("contract", "minecraft:witch", Rules.DEFAULT, List.of());
         ledger.state.contracts.put(contractId, new Contract(contractId, BOARD, A, 10, contractQuest));
         var request = ledger.accept(BOARD, key(ledger, contractQuest), B, false, 5);
         request.deposits.put(B, List.of(new ItemAmount("minecraft:iron_ingot", 2, null)));
@@ -231,6 +231,54 @@ public final class QuestBoardGameTests {
         ledger.tick(10);
         test.assertTrue(itemCount(ledger, A) == 20, "Owner's escrow was not returned");
         test.assertTrue(itemCount(ledger, B) == 2, "Contributor's deposited supplies were not returned");
+        test.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void uniqueRotationAndDifficulty(GameTestHelper test) throws Exception {
+        var iron = new Objective(Kind.GATHERING, "minecraft:iron_ingot", 8, "", null, null, "");
+        var area = new Area("minecraft:overworld", 10, 70, 10, 8);
+        var ironDelivery = new Objective(Kind.DELIVERY, "minecraft:iron_ingot", 32, "", area, null, "");
+        var coal = new Objective(Kind.GATHERING, "minecraft:coal", 4, "", null, null, "");
+        var wolf = new Objective(Kind.HUNTING, "minecraft:wolf", 2, "", null, null, "");
+        var wolfExtermination = new Objective(Kind.EXTERMINATION, "minecraft:wolf", 10, "", area, null, "");
+        var pinned = new QuestDefinition("iron", "Iron", "", List.of(iron), Reward.EMPTY, Rules.DEFAULT, List.of(), false);
+        var duplicatePinned = new QuestDefinition("iron2", "Iron again", "", List.of(ironDelivery), Reward.EMPTY, Rules.DEFAULT, List.of(), false);
+        var duplicate = new QuestDefinition("duplicate", "Duplicate", "", List.of(ironDelivery, coal), Reward.EMPTY, Rules.DEFAULT, List.of(), false);
+        var coalQuest = new QuestDefinition("coal", "Coal", "", List.of(coal), Reward.EMPTY, Rules.DEFAULT, List.of(), false);
+        var wolfQuest = new QuestDefinition("wolf", "Wolf", "", List.of(wolf), Reward.EMPTY, Rules.DEFAULT, List.of(), false);
+        var otherWolf = new QuestDefinition("wolf2", "Wolf again", "", List.of(wolfExtermination), Reward.EMPTY, Rules.DEFAULT, List.of(), false);
+        var templates = List.of(duplicate, coalQuest, wolfQuest, otherWolf);
+        var config = new QuestCatalog.BoardConfig(List.of(pinned.id(), duplicatePinned.id()),
+                templates.stream().map(QuestDefinition::id).toList(), 60, templates.size());
+        var catalog = new QuestCatalog(false, Map.of("default", config), List.of(pinned, duplicatePinned), templates);
+        var parties = new FixtureParties();
+        parties.set(A, Set.of(A, B, C));
+        Path path = Files.createTempDirectory("ffb-unique").resolve("state.json");
+        var ledger = new QuestLedger(path, catalog, parties, zeroRules());
+        ledger.addBoard(BOARD);
+        ledger.tick(100);
+        for (int i = 0; i < 10; i++) {
+            var offers = ledger.offers(BOARD);
+            test.assertTrue(offers.size() == 3, "The board failed to select all three unique requirements");
+            var keys = offers.stream().flatMap(offer -> offer.quest().objectives().stream()).map(Objective::requirementKey).toList();
+            test.assertTrue(Set.copyOf(keys).size() == keys.size(), "The rotation contained overlapping objective requirements");
+            test.assertTrue(ledger.board(BOARD).posted.size() == 2, "A duplicate was actually stored in the rotation");
+            ledger.tick(60100L + 60000L * i);
+        }
+        var party = ledger.accept(BOARD, key(ledger, pinned), A, true, 700000);
+        test.assertTrue(party.targets[0] == 72, "Tripled requirements did not also multiply by all three party members");
+        // Simulate a legacy world whose previous rotation included an overlapping item request.
+        ledger.board(BOARD).posted.put(duplicate.id(), duplicate);
+        ledger.save();
+        ledger = new QuestLedger(path, catalog, parties, zeroRules());
+        test.assertTrue(ledger.offers(BOARD).stream().noneMatch(o -> o.quest().id().equals(duplicate.id())), "A legacy duplicate appeared after reloading");
+        test.assertTrue(!ledger.uniqueContract(BOARD, duplicatePinned), "An overlapping funded contract could be posted");
+        test.assertTrue(ledger.state.runs.get(party.id).targets[0] == 72, "Reopening the ledger multiplied active requirements again");
+        test.assertTrue(new Objective(Kind.EXPLORATION, null, 1, "", area, null, "").requiredAmount(3) == 1,
+                "An exploration objective became impossible");
+        test.assertTrue(new Objective(Kind.BOUNTY, "minecraft:witch", 1, "", null, UUID.randomUUID(), "").requiredAmount(3) == 1,
+                "A specific creature objective became impossible");
         test.succeed();
     }
 
@@ -318,21 +366,21 @@ public final class QuestBoardGameTests {
             runtime.ledger.addBoard(key);
             test.assertTrue(runtime.rank(key) == 2, "Settlement rank did not unlock tiered quests");
             owner.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.EMERALD, 5));
-            runtime.post(owner, key, "minecraft:bread", 2, 5, 60, "Road Patrol Supplies");
+            runtime.post(owner, key, "minecraft:carrot", 2, 5, 60, "Road Patrol Supplies");
             test.assertTrue(owner.getMainHandItem().isEmpty(), "Funding left items in the owner's inventory");
             var contract = runtime.ledger.state.contracts.values().stream().filter(c -> c.owner().equals(ownerId)).findFirst().orElseThrow();
             var offer = runtime.ledger.offers(key).stream().filter(o -> contract.id().equals(o.contract())).findFirst().orElseThrow();
             invalid(test, () -> runtime.ledger.accept(key, offer.key(), ownerId, false, QuestRuntime.now()));
             var worker = test.makeMockServerPlayerInLevel();
             worker.moveTo(bell.getX() + 1.5, bell.getY(), bell.getZ() + 0.5, 0, 0);
-            worker.getInventory().setItem(1, new ItemStack(Items.BREAD, 2));
+            worker.getInventory().setItem(1, new ItemStack(Items.CARROT, 6));
             var run = runtime.ledger.accept(key, offer.key(), worker.getUUID(), false, QuestRuntime.now());
             runtime.submit(worker, run.id, 0, key);
             runtime.turnIn(worker, run.id, key);
             runtime.claim(worker);
             runtime.claim(owner);
             test.assertTrue(worker.getInventory().countItem(Items.EMERALD) == 5, "Worker did not receive the escrow");
-            test.assertTrue(owner.getInventory().countItem(Items.BREAD) == 2, "Owner did not receive the submitted goods");
+            test.assertTrue(owner.getInventory().countItem(Items.CARROT) == 6, "Owner did not receive the submitted goods");
             test.assertTrue(!runtime.ledger.state.contracts.containsKey(contract.id()), "Completed contract was not removed");
             level.getServer().getPlayerList().remove(worker);
             runtime.ledger.removeBoard(key);
@@ -386,14 +434,19 @@ public final class QuestBoardGameTests {
         var close = test.spawn(net.minecraft.world.entity.EntityType.SKELETON, new BlockPos(2, 2, 2));
         close.hurt(player.damageSources().playerAttack(player), 100);
         test.assertTrue(run.progress[0] == 1, "A qualifying kill did not count");
+        for (int i = 0; i < 2; i++) {
+            var extra = test.spawn(net.minecraft.world.entity.EntityType.SKELETON, new BlockPos(2, 2, 2));
+            extra.hurt(player.damageSources().playerAttack(player), 100);
+        }
+        test.assertTrue(run.progress[0] == 3, "The extermination target was not tripled");
         var named = test.spawn(net.minecraft.world.entity.EntityType.ZOMBIE, new BlockPos(3, 2, 2));
         named.setCustomName(net.minecraft.network.chat.Component.literal("The Watchman"));
         named.hurt(player.damageSources().playerAttack(player), 100);
         test.assertTrue(run.progress[1] == 1, "Named bounty did not count");
-        player.getInventory().setItem(1, new ItemStack(Items.BREAD, 2));
+        player.getInventory().setItem(1, new ItemStack(Items.BREAD, 6));
         invalid(test, () -> runtime.submit(player, run.id, 2, board));
         runtime.submit(player, run.id, 2, delivery);
-        test.assertTrue(run.progress[2] == 2, "Delivery did not record progress");
+        test.assertTrue(run.progress[2] == 6, "Delivery did not record progress");
         player.moveTo(destination.getX() + 0.5, destination.getY(), destination.getZ() + 0.5, 0, 0);
         test.succeedWhen(() -> {
             test.assertTrue(run.ready(), "Exploration did not complete the staged quest");
@@ -447,13 +500,17 @@ public final class QuestBoardGameTests {
     }
 
     private static QuestDefinition quest(String id, Rules rules, List<String> prerequisites) {
-        return new QuestDefinition(id, id, "", List.of(new Objective(Kind.HUNTING, "minecraft:zombie", 3, "", null, null, "")),
+        return hunt(id, "minecraft:zombie", rules, prerequisites);
+    }
+
+    private static QuestDefinition hunt(String id, String type, Rules rules, List<String> prerequisites) {
+        return new QuestDefinition(id, id, "", List.of(new Objective(Kind.HUNTING, type, 3, "", null, null, "")),
                 new Reward(List.of(new ItemAmount("minecraft:emerald", 10, null)), 0, 0, List.of()), rules, prerequisites, false);
     }
 
-    private static Rules rules(Distribution distribution, boolean late, boolean scaleObjectives, boolean scaleRewards,
+    private static Rules rules(Distribution distribution, boolean late, boolean scaleRewards,
             int minimum, Availability availability, int completionLimit, long cooldown) {
-        return new Rules(true, true, 1, 32, scaleObjectives, scaleRewards, minimum, 0, late,
+        return new Rules(true, true, 1, 32, scaleRewards, minimum, 0, late,
                 availability, distribution, cooldown, 0, 0, completionLimit, false, 0, 0);
     }
 

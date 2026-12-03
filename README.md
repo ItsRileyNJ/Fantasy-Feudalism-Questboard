@@ -19,7 +19,7 @@ The board checks a player's FTB Teams party first, then their Administration 0.1
 
 Party acceptance enrolls the current eligible roster. A participating player can contribute, view progress, or turn the quest in. Server-side checks use current membership every time. A departing member loses access and keeps their personal quests. Disbanding fails the shared quest. Leadership can change without resetting the quest.
 
-When `lateJoin` is enabled, a new member must explicitly accept the party quest while objectives still remain. Late arrivals need to contribute at least one objective unit, or the configured minimum if higher, to receive rewards or completion credit. A nearby teammate is required for objectives when the participation radius is set. Objective and reward scaling are separate switches and default to off. Scaling uses the initial roster size.
+When `lateJoin` is enabled, a new member must explicitly accept the party quest while objectives still remain. Late arrivals need to contribute at least one objective unit, or the configured minimum if higher, to receive rewards or completion credit. A nearby teammate is required for objectives when the participation radius is set. Numeric objectives require three times their configured base amount per member of the party at acceptance. Personal quests require three times the base amount. The roster size is fixed when accepted, so departures and leadership changes cannot reduce the work. Reward scaling remains optional through `scaleRewards` and defaults to off.
 
 | Distribution | Payout |
 | --- | --- |
@@ -33,6 +33,8 @@ A participant can turn in a completed quest even if nobody meets its payout crit
 ## Authoring
 
 Define handwritten postings under `quests`, repeatable job templates under `templates`, and board profiles under `boards`. Each profile lists `pinned` quest IDs and `templates` IDs. Templates can use `rotationSeconds` and `templateCount` to draw a new mix. A higher `settlementRank` gates an offer to boards inside ranked Mercenaries settlements.
+
+Each board draws distinct requirements, even when templates have different quest IDs, quantities or objective types. Gathering and delivery reserve the same item, kill quests reserve the creature type, and other objectives reserve their respective targets. Funded contracts and pinned quests have priority over rotating offers. Only nonconflicting candidates fill the rotation, so a board may post fewer jobs than its configured limit. Conflicting legacy postings are filtered from the available list after an upgrade.
 
 A rotating posting's unturned quests fail when the board rotates, including finished objectives awaiting turn-in. Players who are offline receive **“Quest failed and removed from quest log.”** when they next log in. Pinned quests continue on their own availability and time-limit rules. Pending rewards from a completed turn-in survive rotations.
 
@@ -51,13 +53,13 @@ A rotating posting's unturned quests fail when the board rotates, including fini
 
 Use registry IDs such as `minecraft:iron_ingot` or the appropriate modded ID for `target`. An area looks like `{"dimension":"minecraft:overworld","x":128,"y":64,"z":-32,"radius":8}`. The radius is spherical. For manual quests, `sequential: true` makes the objectives unlock in order and `prerequisites` lists quests to complete first. Quest chains, sequential objectives, clues and UUID-specific tasks are available through administrator-authored quests.
 
-Each definition has an `id`, `title`, `description`, `objectives`, and optional `reward` and `rules`. Each objective uses `kind`, `amount`, and the fields listed above. The reward supports `items` with `item` and `count`, `experience` in points, `denar` through Administration, and `commands` run with server authority. Reward commands can use `{player}` and `{uuid}`. Only put trusted, administrator-authored commands in the catalog.
+Each definition has an `id`, `title`, `description`, `objectives`, and optional `reward` and `rules`. Each objective uses `kind`, `amount`, and the fields listed above. The configured `amount` is the base requirement. For countable objectives, every new run uses at least three times that amount, with a further multiplier equal to the party size for party quests. Single-target locations, escorts and unique bounties still complete once. The Objectives page displays the effective counts. Active runs from earlier versions retain their saved targets. The reward supports `items` with `item` and `count`, `experience` in points, `denar` through Administration, and `commands` run with server authority. Reward commands can use `{player}` and `{uuid}`. Only put trusted, administrator-authored commands in the catalog.
 
 | Rule | Meaning |
 | --- | --- |
 | `personal`, `party` | Enable each acceptance mode. Both default to true. |
 | `minParty`, `maxParty` | Party size bounds at acceptance. |
-| `scaleObjectives`, `scaleRewards` | Independently scale objectives and payouts by the initial roster size. |
+| `scaleRewards` | Optionally scale payouts by the initial roster size. Objective scaling is automatic, including existing configs containing the old `scaleObjectives` setting. |
 | `lateJoin`, `minContribution`, `radius` | Late enrollment, payout contribution threshold, and nearby teammate radius. |
 | `availability` | `PERMANENT`, `ONE_TIME`, `RECURRING`, or `LIMITED`. |
 | `cooldownSeconds`, `timeLimitSeconds` | Time before a player can repeat the quest and deadline after acceptance. Recurring quests require a positive cooldown. |
@@ -76,7 +78,7 @@ Enable `settlements` in the quest catalog and install Fantasy Feudalism Mercenar
 /questboard post minecraft:bread 32 12 86400 Bread for the Night Watch
 ```
 
-This requests 32 bread, funds the job with 12 matching items from the owner's inventory, and expires in one day. Supplies go to the owner at completion. The escrow is one shared payout for a party. Owners can withdraw unassigned contracts from the posting screen. When a contract expires or its board is destroyed, the owner can claim the unused funds and contributors can reclaim deposited supplies.
+This sets a base request of 32 bread, or 96 bread per participating player at acceptance, funds the job with 12 matching items from the owner's inventory, and expires in one day. New funded contracts cannot duplicate an existing board requirement. Supplies go to the owner at completion. The escrow is one shared payout for a party. Owners can withdraw unassigned contracts from the posting screen. When a contract expires or its board is destroyed, the owner can claim the unused funds and contributors can reclaim deposited supplies.
 
 ## Persistence and development
 

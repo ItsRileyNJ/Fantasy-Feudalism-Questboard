@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -141,32 +142,70 @@ final class QuestLedger {
         var pool = new ArrayList<>(options.templates());
         Collections.shuffle(pool);
         int rank = eligibility.rank(key);
+        var requirements = new HashSet<String>();
+        for (var offer : fixedOffers(key, board, rank)) reserve(offer.quest(), requirements);
         for (String id : pool) {
             var quest = catalog.template(id);
-            if (quest.rules().settlementRank() > rank) continue;
+            if (quest.rules().settlementRank() > rank || !reserve(quest, requirements)) continue;
             board.posted.put(id, quest);
             if (board.posted.size() == options.templateCount()) break;
         }
     }
 
-    List<Offer> offers(String key) {
-        var board = board(key);
+    // Reserve all objectives together. A failed reservation must leave the set intact.
+    private static boolean reserve(QuestDefinition quest, Set<String> requirements) {
+        var requested = quest.objectives().stream().map(Objective::requirementKey).toList();
+        if (requested.stream().anyMatch(requirements::contains)) return false;
+        requirements.addAll(requested);
+        return true;
+    }
+
+    private boolean available(Offer offer) {
+        return offer.quest().rules().availability() != Availability.LIMITED
+                || state.completed.getOrDefault(offer.key(), 0) < offer.quest().rules().completionLimit();
+    }
+
+    private List<Offer> fixedOffers(String key, Board board, int rank) {
         var result = new ArrayList<Offer>();
-        int rank = eligibility.rank(key);
-        for (String id : catalog.board(board.profile).pinned()) {
-            var quest = catalog.quest(id);
-            if (quest.rules().settlementRank() <= rank)
-                result.add(new Offer("p:" + board.id + ":" + id, quest, false, null));
-        }
-        board.posted.forEach((id, quest) -> {
-            if (quest.rules().settlementRank() <= rank)
-                result.add(new Offer("r:" + board.id + ":" + board.generation + ":" + id, quest, true, null));
-        });
+        // Funded contracts are already backed by inventory and have priority over overlapping pinned quests.
         for (var contract : state.contracts.values()) {
             if (contract.board().equals(key)) result.add(new Offer("c:" + contract.id(), contract.quest(), false, contract.id()));
         }
-        return result.stream().filter(offer -> offer.quest().rules().availability() != Availability.LIMITED
-                || state.completed.getOrDefault(offer.key(), 0) < offer.quest().rules().completionLimit()).toList();
+        for (String id : catalog.board(board.profile).pinned()) {
+            var quest = catalog.quest(id);
+            if (quest.rules().settlementRank() <= rank) {
+                var offer = new Offer("p:" + board.id + ":" + id, quest, false, null);
+                if (available(offer)) result.add(offer);
+            }
+        }
+        return result;
+    }
+
+    List<Offer> offers(String key) {
+        var board = board(key);
+        var result = new ArrayList<Offer>();
+        var requirements = new HashSet<String>();
+        int rank = eligibility.rank(key);
+        for (var offer : fixedOffers(key, board, rank)) {
+            if (reserve(offer.quest(), requirements)) result.add(offer);
+        }
+        // Apply the same rule to saved rotations, including worlds upgraded from earlier versions.
+        board.posted.forEach((id, quest) -> {
+            var offer = new Offer("r:" + board.id + ":" + board.generation + ":" + id, quest, true, null);
+            if (quest.rules().settlementRank() <= rank && available(offer) && reserve(quest, requirements)) result.add(offer);
+        });
+        return result;
+    }
+
+    boolean uniqueContract(String board, QuestDefinition quest) {
+        var requirements = new HashSet<String>();
+        for (var offer : offers(board)) offer.quest().objectives().forEach(o -> requirements.add(o.requirementKey()));
+        // A previously hidden funded contract still reserves its objective.
+        for (var contract : state.contracts.values()) {
+            if (contract.board().equals(board))
+                contract.quest().objectives().forEach(o -> requirements.add(o.requirementKey()));
+        }
+        return reserve(quest, requirements);
     }
 
     private boolean failRuns(Predicate<Run> criterion) {
@@ -280,8 +319,7 @@ final class QuestLedger {
         run.party = party == null ? null : party.ref();
         run.expires = rules.timeLimitSeconds() == 0 ? 0 : now + rules.timeLimitSeconds() * 1000;
         run.startSize = roster.size();
-        run.targets = quest.objectives().stream().mapToInt(objective -> rules.scaleObjectives() && scalable(objective)
-                ? Math.multiplyExact(objective.amount(), roster.size()) : objective.amount()).toArray();
+        run.targets = quest.objectives().stream().mapToInt(objective -> objective.requiredAmount(roster.size())).toArray();
         run.progress = new int[run.targets.length];
         run.population = new int[run.targets.length];
         Arrays.fill(run.population, -1);
@@ -289,13 +327,6 @@ final class QuestLedger {
         state.runs.put(run.id, run);
         save();
         return run;
-    }
-
-    private static boolean scalable(Objective objective) {
-        return switch (objective.kind()) {
-            case HUNTING, EXTERMINATION, GATHERING, DELIVERY, DUNGEON, DEFEND, POPULATION -> true;
-            default -> false;
-        };
     }
 
     boolean progress(Run run, int objective, UUID player, int credit) {
