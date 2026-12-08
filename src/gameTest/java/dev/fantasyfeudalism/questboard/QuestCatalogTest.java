@@ -31,7 +31,7 @@ public final class QuestCatalogTest {
         check(standalone.board("default").templates().containsAll(standalone.templates().stream().map(QuestDefinition::id).toList()), "Default rotation excludes new quests");
         check(standalone.template("pest_control").reward().items().getFirst().count() == 32, "Expected 4x item reward");
         check(standalone.template("pest_control").reward().experience() == 96, "Expected 3x XP reward");
-        check(withAdministration.template("pest_control").reward().denar() == 240, "Expected 240 Denar");
+        check(withAdministration.template("pest_control").reward().denar() == 192, "Expected 192 Denar");
         check(standalone.template("unseen_horror").objectives().getFirst().requiredAmount(8) == 1, "Boss must count once per party");
         check(standalone.template("pest_control").objectives().getFirst().requiredAmount(4) == 60, "Countable party scaling");
         check(standalone.template("royal_courier").objectives().getFirst().requiredAmount(8) == 1, "One physical parcel per party");
@@ -85,7 +85,7 @@ public final class QuestCatalogTest {
                 """);
         var reward = QuestCatalog.read(path, true).quest("custom_rewards").reward();
         check(reward.items().getFirst().count() == 4, "Custom item multiplier changed");
-        check(reward.experience() == 4 && reward.denar() == 7, "Explicit reward reduction must round down");
+        check(reward.experience() == 4 && reward.denar() == 5, "Sequential explicit reward reductions must round down");
     }
 
     private static void partyCurrency(java.nio.file.Path directory, QuestDefinition source,
@@ -116,7 +116,7 @@ public final class QuestCatalogTest {
                 for (UUID member : List.of(a, b, c)) {
                     long denar = ledger.state.parcels.values().stream().filter(p -> p.recipient().equals(member))
                             .mapToLong(p -> p.reward().denar()).sum();
-                    check(denar == (member.equals(c) ? 0 : 240), "Incorrect party Denar: " + mode + "/" + scale);
+                    check(denar == (member.equals(c) ? 0 : 192), "Incorrect party Denar: " + mode + "/" + scale);
                 }
                 long xp = ledger.state.parcels.values().stream().mapToLong(p -> p.reward().experience()).sum();
                 int expected = 96 * (scale ? 3 : 1) * (mode == QuestDefinition.Distribution.INDIVIDUAL ? 2 : 1);

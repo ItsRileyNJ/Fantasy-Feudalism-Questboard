@@ -143,7 +143,8 @@ record QuestCatalog(boolean settlements, Map<String, BoardConfig> boards, List<Q
                 if (reward.has("experience"))
                     reward.addProperty("experience", Math.toIntExact(reducedReward(reward.get("experience").getAsLong(), multiplier)));
                 long denar = reward.has("denar") ? reward.get("denar").getAsLong() : denarAvailable ? Math.multiplyExact(emeralds, denarPerEmerald) : 0;
-                reward.addProperty("denar", reducedReward(denar, multiplier));
+                // Apply the additional 20% reduction to the already-balanced Denar reward.
+                reward.addProperty("denar", Math.multiplyExact(reducedReward(denar, multiplier), 4L) / 5L);
             }
         }
     }

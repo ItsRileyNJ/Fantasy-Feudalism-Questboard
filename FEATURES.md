@@ -12,7 +12,7 @@ Version 0.1.6 supports Minecraft 1.21.1 and NeoForge 21.1.262 or later in the 21
 
 ## Reward balance in 0.1.6
 
-- XP and Denar rewards are reduced by 25% (3× base by default). Item quantities remain 4× base.
+- XP rewards are reduced by 25% (3× base by default). Denar rewards are reduced by 25% and then another 20% (40% total before rounding, 2.4× base by default). Item quantities remain 4× base.
 - Denar pays the full listed amount to every eligible party member and is never multiplied, split, or weighted by contribution. Contribution eligibility still applies; other reward distribution rules are unchanged.
 - Existing earned rewards and stored quest reward amounts are preserved. New postings use the updated balance.
 
