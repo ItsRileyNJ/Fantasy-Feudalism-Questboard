@@ -1,6 +1,6 @@
 # Quest Board features
 
-Version 0.1.5 supports Minecraft 1.21.1 and NeoForge 21.1.262 or later in the 21.1 series. Install the mod on the server and each player's client.
+Version 0.1.6 supports Minecraft 1.21.1 and NeoForge 21.1.262 or later in the 21.1 series. Install the mod on the server and each player's client.
 
 ## Boards and the quest log
 
@@ -9,6 +9,12 @@ Version 0.1.5 supports Minecraft 1.21.1 and NeoForge 21.1.262 or later in the 21
 - A dedicated screen has clickable **Available Quests**, **Quest Log**, and **Rewards** tabs, plus **Overview**, **Objectives**, and **Quest Rewards** pages for each quest. Players can read quest details, check deadlines, and choose a personal or party quest when both acceptance modes are enabled.
 - The quest log shows active objectives, progress, party contributions, and quests ready to turn in. Players can open it from anywhere and abandon a quest from the log.
 - Players submit supplies and turn in completed quests at a board. Rewards go to a persistent inbox that players can claim at the board or through a command. Offline members can claim when they return. Items that don't fit stay pending.
+
+## Reward balance in 0.1.6
+
+- XP and Denar rewards are reduced by 25% (3× base by default). Item quantities remain 4× base.
+- Denar pays the full listed amount to every eligible party member and is never multiplied, split, or weighted by contribution. Contribution eligibility still applies; other reward distribution rules are unchanged.
+- Existing earned rewards and stored quest reward amounts are preserved. New postings use the updated balance.
 
 ## Boss quest unlocks in 0.1.5
 
@@ -71,9 +77,9 @@ The sample board pins **A Job for the Smith** and draws up to two jobs every 24 
 
 ## Rewards
 
-Quests can award items, XP, Administration Denar, and administrator-defined server commands. Command rewards can reference the recipient's name or UUID.
+Quests can award items, XP, Administration Denar, and administrator-defined server commands. Each eligible party member receives the same full listed Denar amount, independent of the distribution mode or party-size scaling. Command rewards can reference the recipient's name or UUID.
 
-| Party payout mode | Payout |
+| Party payout mode | Items, XP and command payout |
 | --- | --- |
 | Individual | Every eligible participant receives the full reward. |
 | Shared | Eligible participants split one payout. |

@@ -110,7 +110,7 @@ public final class QuestBoardGameTests {
         var claim = new QuestBoardView.Click(menu.containerId, menu.view().revision(), menu.view().actions().getFirst().id());
         menu.handle(claim, player);
         test.assertTrue(player.getInventory().countItem(Items.EMERALD) == 12, "Payout items were not delivered");
-        test.assertTrue(player.totalExperience == 48, "Payout experience was not delivered");
+        test.assertTrue(player.totalExperience == 36, "Payout experience was not delivered");
         menu.handle(claim, player);
         test.assertTrue(player.getInventory().countItem(Items.EMERALD) == 12, "Payout was duplicated");
         level.destroyBlock(QuestBoardBlock.part(anchor, facing, 5), false);

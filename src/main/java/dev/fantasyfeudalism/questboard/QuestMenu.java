@@ -377,8 +377,13 @@ final class QuestMenu extends AbstractContainerMenu {
     }
 
     private void renderRewards(Sheet sheet, QuestDefinition quest, boolean party) {
-        if (party) sheet.summary += " · " + quest.rules().distribution().name().toLowerCase(java.util.Locale.ROOT) + " payout";
-        for (String reward : sheet.slice(rewardLines(quest.reward()))) sheet.rows.add(new Row(reward, "", 0, 0, null));
+        if (party) sheet.summary += " · " + quest.rules().distribution().name().toLowerCase(java.util.Locale.ROOT) + " item/XP payout";
+        var lines = rewardLines(quest.reward());
+        if (party && quest.reward().denar() > 0) {
+            int index = lines.indexOf(quest.reward().denar() + " Denar");
+            lines.set(index, quest.reward().denar() + " Denar per eligible player");
+        }
+        for (String reward : sheet.slice(lines)) sheet.rows.add(new Row(reward, "", 0, 0, null));
     }
 
     private static List<String> rewardLines(QuestDefinition.Reward reward) {

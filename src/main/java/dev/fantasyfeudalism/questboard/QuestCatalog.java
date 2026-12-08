@@ -141,11 +141,16 @@ record QuestCatalog(boolean settlements, Map<String, BoardConfig> boards, List<Q
                     obj.addProperty("count", Math.multiplyExact(original, multiplier));
                 }
                 if (reward.has("experience"))
-                    reward.addProperty("experience", Math.multiplyExact(reward.get("experience").getAsInt(), multiplier));
+                    reward.addProperty("experience", Math.toIntExact(reducedReward(reward.get("experience").getAsLong(), multiplier)));
                 long denar = reward.has("denar") ? reward.get("denar").getAsLong() : denarAvailable ? Math.multiplyExact(emeralds, denarPerEmerald) : 0;
-                reward.addProperty("denar", Math.multiplyExact(denar, multiplier));
+                reward.addProperty("denar", reducedReward(denar, multiplier));
             }
         }
+    }
+
+    private static long reducedReward(long base, int multiplier) {
+        if (base < 0) throw new IllegalArgumentException("Reward cannot be negative");
+        return Math.multiplyExact(Math.multiplyExact(base, multiplier), 3L) / 4L;
     }
 
     private static JsonArray array(JsonObject object, String key) {

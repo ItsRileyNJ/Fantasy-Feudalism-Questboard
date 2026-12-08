@@ -21,14 +21,14 @@ Party acceptance enrolls the current eligible roster. A participating player can
 
 When `lateJoin` is enabled, a new member must explicitly accept the party quest while objectives still remain. Late arrivals need to contribute at least one objective unit, or the configured minimum if higher, to receive rewards or completion credit. A nearby teammate is required for objectives when the participation radius is set. Numeric objectives require three times their configured base amount per member of the party at acceptance. Personal quests require three times the base amount. The roster size is fixed when accepted, so departures and leadership changes cannot reduce the work. Reward scaling remains optional through `scaleRewards` and defaults to off.
 
-| Distribution | Payout |
+| Distribution | Items, XP and command payout |
 | --- | --- |
 | `INDIVIDUAL` | Each eligible participant receives the listed reward. |
 | `SHARED` | Eligible participants split a single payout. |
 | `CONTRIBUTION` | Positive contributors split the payout by recorded objective units. |
 | `LEADER` | The current leader receives the payout if eligible. |
 
-A participant can turn in a completed quest even if nobody meets its payout criteria. For shared or proportional rewards, rounding distributes indivisible items, XP points, Denar and command executions by largest remainder, with ties settled by UUID order.
+A participant can turn in a completed quest even if nobody meets its payout criteria. For shared or proportional rewards, rounding distributes indivisible items, XP points and command executions by largest remainder, with ties settled by UUID order. Denar is different: every participant meeting the minimum and late-join contribution requirements receives the full listed amount, regardless of party size, distribution mode or `scaleRewards`.
 
 ## Authoring
 
@@ -56,7 +56,7 @@ On first launch or upgrade, a separate `config/ffb/quest-board.locations.example
 
 **Courier rules:** The Royal Courier and The Smuggler's Route provide a physical, run-bound Sealed Quest Parcel. If the inventory is full, the parcel is placed in the rewards inbox. On dedicated servers, these quests require an explicit destination area containing another existing quest board. In integrated single-player and LAN worlds, the default area-free contracts automatically deliver when a participating carrier enters a naturally generated Overworld village other than the source village. The parcel is consumed upon delivery. Return to the originating board to claim the reward. If any participating member dies before the smuggling delivery, that run fails. A parcel is not usable by players outside the run and an expired parcel cannot complete another run.
 
-**Rewards:** By default, `rewardMultiplier: 4` quadruples configured item counts, XP and Denar for newly posted administrator/built-in quests. If Fantasy Feudalism Administration's wallet adapter is available, quests with emerald rewards also automatically award 10 Denar per base emerald, then apply the multiplier. Change `denarPerEmerald` to rebalance the exchange or set it to 0 to disable the automatic currency award; an explicit `reward.denar` overrides the calculation. Without Administration, the automatic Denar award is omitted. Explicit currency rewards still require Administration. Player-funded settlement contracts keep their actual escrow, and the multiplier never repeats reward commands. Already accepted quests, currently saved rotating postings and earned rewards keep their original values.
+**Rewards:** By default, `rewardMultiplier: 4` quadruples configured item counts; XP and Denar are reduced by 25% after applying the multiplier (3× base by default, rounded down) for newly posted administrator/built-in quests. If Fantasy Feudalism Administration's wallet adapter is available, quests with emerald rewards also automatically award 10 Denar per base emerald, then apply the multiplier and 25% reduction. Change `denarPerEmerald` to rebalance the exchange or set it to 0 to disable the automatic currency award; an explicit `reward.denar` overrides the calculation. Without Administration, the automatic Denar award is omitted. Explicit currency rewards still require Administration. Player-funded settlement contracts keep their actual escrow, and the multiplier never repeats reward commands. Already accepted quests, currently saved rotating postings and earned rewards keep their original values.
 
 
 Define handwritten postings under `quests`, repeatable job templates under `templates`, and board profiles under `boards`. Each profile lists `pinned` quest IDs and `templates` IDs. Templates can use `rotationSeconds` and `templateCount` to draw a new mix. A higher `settlementRank` gates an offer to boards inside ranked Mercenaries settlements.
@@ -99,14 +99,14 @@ Each definition has an `id`, `title`, `description`, `objectives`, and optional 
 | --- | --- |
 | `personal`, `party` | Enable each acceptance mode. Both default to true. |
 | `minParty`, `maxParty` | Party size bounds at acceptance. |
-| `scaleRewards` | Optionally scale payouts by the initial roster size. Objective scaling is automatic, including existing configs containing the old `scaleObjectives` setting. |
+| `scaleRewards` | Optionally scale item, XP and command payouts by the initial roster size; Denar is never scaled by party size. Objective scaling is automatic, including existing configs containing the old `scaleObjectives` setting. |
 | `lateJoin`, `minContribution`, `radius` | Late enrollment, payout contribution threshold, and nearby teammate radius. |
 | `availability` | `PERMANENT`, `ONE_TIME`, `RECURRING`, or `LIMITED`. |
 | `cooldownSeconds`, `timeLimitSeconds` | Time before a player can repeat the quest and deadline after acceptance. Recurring quests require a positive cooldown. |
 | `maxAccepted`, `completionLimit` | Maximum concurrent acceptances and total completions for a limited posting. |
 | `originalBoard` | Require the original board for turn-in. |
 | `reputation`, `settlementRank` | Minimum quest reputation (0–100) and board settlement rank (0–8). Rank-gated offers require the optional settlement integration. |
-| `distribution` | Party payout method. |
+| `distribution` | Party payout method for items, XP and commands; Denar is always per eligible member. |
 
 Quest completion grants one point of quest reputation, up to 100. Operators can set a player's starting value with `/questboard reputation <player> <value>`.
 

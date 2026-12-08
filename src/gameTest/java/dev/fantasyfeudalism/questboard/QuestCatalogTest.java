@@ -30,8 +30,8 @@ public final class QuestCatalogTest {
         check(ids.size() == 46, "Expected all 46 approved quests but found " + ids.size());
         check(standalone.board("default").templates().containsAll(standalone.templates().stream().map(QuestDefinition::id).toList()), "Default rotation excludes new quests");
         check(standalone.template("pest_control").reward().items().getFirst().count() == 32, "Expected 4x item reward");
-        check(standalone.template("pest_control").reward().experience() == 128, "Expected 4x XP reward");
-        check(withAdministration.template("pest_control").reward().denar() == 320, "Expected 320 Denar");
+        check(standalone.template("pest_control").reward().experience() == 96, "Expected 3x XP reward");
+        check(withAdministration.template("pest_control").reward().denar() == 240, "Expected 240 Denar");
         check(standalone.template("unseen_horror").objectives().getFirst().requiredAmount(8) == 1, "Boss must count once per party");
         check(standalone.template("pest_control").objectives().getFirst().requiredAmount(4) == 60, "Countable party scaling");
         check(standalone.template("royal_courier").objectives().getFirst().requiredAmount(8) == 1, "One physical parcel per party");
@@ -63,7 +63,66 @@ public final class QuestCatalogTest {
         var persisted = new QuestLedger(directory.resolve("world.json"), expanded, parties, eligibility);
         check(ledger.offers("board").equals(persisted.offers("board")), "Rolled objectives changed after restart");
         advancementGates(directory, standalone);
-        System.out.println("Quest catalog tests passed: 46 quests, reward scaling, Denar fallback, party targets, rotation persistence, and advancement unlocks.");
+        partyCurrency(directory, withAdministration.template("pest_control"), eligibility);
+        customCurrency(directory);
+        System.out.println("Quest catalog tests passed: 46 quests, reward scaling, Denar fallback, party targets, fixed party Denar, rotation persistence, and advancement unlocks.");
+    }
+    private static void customCurrency(java.nio.file.Path directory) throws Exception {
+        var path = directory.resolve("custom-rewards.json");
+        Files.writeString(path, """
+                {
+                  "includeBuiltInQuests": false,
+                  "rewardMultiplier": 2,
+                  "quests": [{
+                    "id": "custom_rewards", "title": "Custom rewards",
+                    "objectives": [{"kind": "HUNTING", "target": "minecraft:zombie", "amount": 1}],
+                    "reward": {
+                      "items": [{"item": "minecraft:emerald", "count": 2}],
+                      "experience": 3, "denar": 5
+                    }
+                  }]
+                }
+                """);
+        var reward = QuestCatalog.read(path, true).quest("custom_rewards").reward();
+        check(reward.items().getFirst().count() == 4, "Custom item multiplier changed");
+        check(reward.experience() == 4 && reward.denar() == 7, "Explicit reward reduction must round down");
+    }
+
+    private static void partyCurrency(java.nio.file.Path directory, QuestDefinition source,
+            QuestLedger.Eligibility eligibility) throws Exception {
+        UUID a = UUID.randomUUID(), b = UUID.randomUUID(), c = UUID.randomUUID();
+        var ref = new QuestState.PartyRef("fixture", UUID.randomUUID());
+        var party = new QuestLedger.Party(ref, a, Set.of(a, b, c));
+        QuestLedger.Parties parties = new QuestLedger.Parties() {
+            public QuestLedger.Party preferred(UUID player) { return party; }
+            public QuestLedger.Party current(QuestState.PartyRef requested) { return party; }
+        };
+        for (var mode : QuestDefinition.Distribution.values()) {
+            for (boolean scale : List.of(false, true)) {
+                var rules = new QuestDefinition.Rules(true, true, 1, 32, scale, 1, 0, false,
+                        QuestDefinition.Availability.PERMANENT, mode, 0, 0, 0, 0, false, 0, 0);
+                var quest = new QuestDefinition(source.id(), source.title(), source.description(),
+                        source.objectives(), source.reward(), rules, List.of(), false);
+                var catalog = new QuestCatalog(false, java.util.Map.of("default", new QuestCatalog.BoardConfig(
+                        List.of(quest.id()), List.of(), 0, 0)), List.of(quest), List.of());
+                var ledger = new QuestLedger(directory.resolve("currency-" + mode + "-" + scale + ".json"),
+                        catalog, parties, eligibility);
+                ledger.addBoard("currency");
+                var offer = ledger.offers("currency").getFirst();
+                var run = ledger.accept("currency", offer.key(), a, true, 1);
+                ledger.progress(run, 0, a, run.targets[0] - 2);
+                ledger.progress(run, 0, b, 2);
+                ledger.turnIn(run.id, "currency", a, 2);
+                for (UUID member : List.of(a, b, c)) {
+                    long denar = ledger.state.parcels.values().stream().filter(p -> p.recipient().equals(member))
+                            .mapToLong(p -> p.reward().denar()).sum();
+                    check(denar == (member.equals(c) ? 0 : 240), "Incorrect party Denar: " + mode + "/" + scale);
+                }
+                long xp = ledger.state.parcels.values().stream().mapToLong(p -> p.reward().experience()).sum();
+                int expected = 96 * (scale ? 3 : 1) * (mode == QuestDefinition.Distribution.INDIVIDUAL ? 2 : 1);
+                check(xp == expected, "Party currency change altered XP distribution");
+            }
+        }
     }
     private static void advancementGates(java.nio.file.Path directory, QuestCatalog standalone) throws Exception {
         UUID a = UUID.randomUUID(), b = UUID.randomUUID();

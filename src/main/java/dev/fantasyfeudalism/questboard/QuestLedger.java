@@ -393,12 +393,18 @@ final class QuestLedger {
             var info = run.members.get(member);
             return run.party == null || info.contribution >= Math.max(info.late ? 1 : 0, rules.minContribution());
         }).toList();
+        // Denar is a fixed personal award, independent of the other payout distribution.
+        var currencyRecipients = eligible;
         if (run.party != null && rules.distribution() == Distribution.LEADER) {
             eligible = eligible.contains(party.leader()) ? List.of(party.leader()) : List.of();
         }
         if (run.party != null && rules.distribution() == Distribution.CONTRIBUTION)
             eligible = eligible.stream().filter(member -> run.members.get(member).contribution > 0).toList();
         var payments = payouts(run, eligible);
+        for (UUID recipient : currencyRecipients) {
+            var other = payments.getOrDefault(recipient, Reward.EMPTY);
+            payments.put(recipient, new Reward(other.items(), other.experience(), run.quest.reward().denar(), other.commands()));
+        }
         payments.forEach((recipient, reward) -> parcel(recipient, reward));
         if (run.contract != null) {
             UUID owner = state.contracts.get(run.contract).owner();
@@ -439,14 +445,13 @@ final class QuestLedger {
                 }
             }
             int xp = (int) portion((long) reward.experience() * multiplier, weights, distribution, i);
-            long denar = portion(reward.denar() * multiplier, weights, distribution, i);
             var commands = new ArrayList<String>();
             // Each listed command is one indivisible reward unit.
             for (var command : reward.commands()) {
                 long count = portion(multiplier, weights, distribution, i);
                 for (int repetition = 0; repetition < count; repetition++) commands.add(command);
             }
-            payments.put(eligible.get(i), new Reward(items, xp, denar, commands));
+            payments.put(eligible.get(i), new Reward(items, xp, 0, commands));
         }
         return payments;
     }
