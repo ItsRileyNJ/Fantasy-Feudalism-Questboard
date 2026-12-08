@@ -5,7 +5,7 @@
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "TrialSpawnerQuestMixin", "TrialSpawnerDataQuestAccessor", "VaultQuestMixin",
-    "BeehiveQuestMixin", "CureQuestMixin", "PotionHealingQuestMixin", "MiningQuestMixin"
+    "BeehiveQuestMixin", "CureQuestMixin", "PotionHealingQuestMixin", "MiningQuestMixin", "PlayerDataStorageQuestAccessor"
   ],
   "injectors": {"defaultRequire": 1}
 }

@@ -1,5 +1,6 @@
 package dev.fantasyfeudalism.questboard;
 
+import dev.fantasyfeudalism.questboard.mixin.PlayerDataStorageQuestAccessor;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -121,7 +122,7 @@ final class QuestInventory {
             player.getInventory().setChanged();
         }
         var server = player.serverLevel().getServer();
-        server.playerDataStorage.save(player);
+        ((PlayerDataStorageQuestAccessor) server).ffb$getPlayerDataStorage().save(player);
         if (server.isSingleplayerOwner(player.getGameProfile())) {
             server.saveEverything(true, true, true);
             var levelFile = server.getWorldPath(LevelResource.ROOT).resolve("level.dat");

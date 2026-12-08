@@ -1,6 +1,6 @@
 # Fantasy Feudalism: Quest Board
 
-A standalone NeoForge mod for Minecraft **1.21.1** and NeoForge **21.1.262** or a later **21.1.x** build. Install the Quest Board JAR on both the server and clients for the custom block and screen. Administration, FTB Teams, and Mercenaries are optional.
+A standalone NeoForge mod for Minecraft **1.21.1** and NeoForge **21.1.268** or a later **21.1.x** build. Install the Quest Board JAR on both the server and clients for the custom block and screen. Administration, FTB Teams, and Mercenaries are optional.
 
 [View the full feature list](FEATURES.md).
 

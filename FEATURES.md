@@ -1,6 +1,6 @@
 # Quest Board features
 
-Version 0.1.6 supports Minecraft 1.21.1 and NeoForge 21.1.262 or later in the 21.1 series. Install the mod on the server and each player's client.
+Version 0.1.7 supports Minecraft 1.21.1 and NeoForge 21.1.268 or later in the 21.1 series. Install the mod on the server and each player's client.
 
 ## Boards and the quest log
 

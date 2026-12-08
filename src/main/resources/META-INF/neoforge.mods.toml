@@ -9,7 +9,7 @@ description="Place quest boards, post contracts, and earn rewards on your own or
 [[dependencies.ffb]]
 modId="neoforge"
 type="required"
-versionRange="[21.1.262,21.2)"
+versionRange="[21.1.268,21.2)"
 side="BOTH"
 [[dependencies.ffb]]
 modId="minecraft"
