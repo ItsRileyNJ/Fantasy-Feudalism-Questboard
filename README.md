@@ -32,6 +32,17 @@ A participant can turn in a completed quest even if nobody meets its payout crit
 
 ## Authoring
 
+### Built-in contracts (0.1.4)
+
+The 46 approved contracts are bundled: 41 definitions join the default rotation pool (including the two courier jobs), and five location/NPC-specific adventures are supplied as administrator configuration examples. Existing configurations are not overwritten. The default board continues using its configured refresh interval and number of postings; change `templateCount` to expose more at once. Set `includeBuiltInQuests: false` to opt out, or reference built-in IDs in custom board pools. A custom definition with the same ID overrides the bundled definition. The complete lists are in `quest-board.builtin.json` and `quest-board.locations.example.json`.
+
+On first launch or upgrade, a separate `config/ffb/quest-board.locations.example.json` is created. Copy selected definitions into your actual quest catalog, replace the illustrative coordinates, names and NPC UUID with real values, add their IDs to a board profile, and use `/questboard reload`. You can use the built-in escort objective with a designated Mercenaries caravan trader. The quest will guide that specified NPC; it does not create a caravan or change Mercenaries' existing caravan system.
+
+**Courier rules:** The Royal Courier and The Smuggler's Route provide a physical, run-bound Sealed Quest Parcel. If the inventory is full, the parcel is placed in the rewards inbox. On dedicated servers, these quests require an explicit destination area containing another existing quest board. In integrated single-player and LAN worlds, the default area-free contracts automatically deliver when a participating carrier enters a naturally generated Overworld village other than the source village. The parcel is consumed upon delivery. Return to the originating board to claim the reward. If any participating member dies before the smuggling delivery, that run fails. A parcel is not usable by players outside the run and an expired parcel cannot complete another run.
+
+**Rewards:** By default, `rewardMultiplier: 4` quadruples configured item counts, XP and Denar for newly posted administrator/built-in quests. If Fantasy Feudalism Administration's wallet adapter is available, quests with emerald rewards also automatically award 10 Denar per base emerald, then apply the multiplier. Change `denarPerEmerald` to rebalance the exchange or set it to 0 to disable the automatic currency award; an explicit `reward.denar` overrides the calculation. Without Administration, the automatic Denar award is omitted. Explicit currency rewards still require Administration. Player-funded settlement contracts keep their actual escrow, and the multiplier never repeats reward commands. Already accepted quests, currently saved rotating postings and earned rewards keep their original values.
+
+
 Define handwritten postings under `quests`, repeatable job templates under `templates`, and board profiles under `boards`. Each profile lists `pinned` quest IDs and `templates` IDs. Templates can use `rotationSeconds` and `templateCount` to draw a new mix. A higher `settlementRank` gates an offer to boards inside ranked Mercenaries settlements.
 
 Each board draws distinct requirements, even when templates have different quest IDs, quantities or objective types. Gathering and delivery reserve the same item, kill quests reserve the creature type, and other objectives reserve their respective targets. Funded contracts and pinned quests have priority over rotating offers. Only nonconflicting candidates fill the rotation, so a board may post fewer jobs than its configured limit. Conflicting legacy postings are filtered from the available list after an upgrade.
@@ -50,8 +61,21 @@ A rotating posting's unturned quests fail when the board rotates, including fini
 | `DUNGEON` | Kill the configured creature type while it is inside the dungeon `area`. |
 | `DEFEND` | Defeat hostile mobs in the defense `area`. Vanilla raiders must be participating in an active raid. |
 | `POPULATION` | Grow the configured living creature population above its baseline in an `area`. The baseline records on the first eligible visit with the area loaded. |
+| `MINE` | Break a target block with a suitable tool (Silk Touch does not grant mining credit). |
+| `HARVEST` | Break fully mature crop blocks. |
+| `FISH` | Catch a target item using a fishing rod. |
+| `BREW` | Take the specified potion from a brewing stand; use `potion` to select the potion registry ID. |
+| `HONEY` | Harvest a full beehive or bee nest using shears or a bottle; use `minecraft:honeycomb` as the target. |
+| `CURE` | Complete a zombie villager cure as the initiating player. |
+| `TRIAL` | Complete a trial spawner encounter as a nearby detected participant; one credit per encounter per quest run. |
+| `VAULT` | Successfully unlock a trial chamber vault; distinct vaults count once per run. |
+| `HEAL` | Restore health to a different player using a splash healing potion. Only offered in multiplayer or LAN. |
+| `LOOT_DROP` | Collect wither skeleton skulls from actual mob drops, without consuming them at the board. |
+| `PARCEL`, `SMUGGLE` | Carry a run-bound parcel to another board within `area`, or a naturally generated village in integrated worlds. Smuggling fails on participant death before delivery. |
 
-Use registry IDs such as `minecraft:iron_ingot` or the appropriate modded ID for `target`. An area looks like `{"dimension":"minecraft:overworld","x":128,"y":64,"z":-32,"radius":8}`. The radius is spherical. For manual quests, `sequential: true` makes the objectives unlock in order and `prerequisites` lists quests to complete first. Quest chains, sequential objectives, clues and UUID-specific tasks are available through administrator-authored quests.
+Hunting supports `dimension`, `structure` and `condition` (`enhanced` or `armored`). Item submissions support `enchantment`, `enchantmentLevel` and `potion`. Set `unique: true` on a boss objective for one credit per quest run regardless of party size. Rotating objectives can specify `maxAmount` and `variants` (a list of alternate registry IDs); the board rolls them at refresh and persists the result before accepting quests.
+
+Use registry IDs such as `minecraft:iron_ingot` or the appropriate modded ID for `target`. An area looks like `{"dimension":"minecraft:overworld","x":128,"y":64,"z":-32,"radius":8}`. The radius is spherical. For manual quests, `sequential: true` makes the objectives unlock in order and `prerequisites` lists quests to complete first. Quest chains, clues and UUID-specific tasks are available through administrator-authored quests. Rotating templates can also be sequential.
 
 Each definition has an `id`, `title`, `description`, `objectives`, and optional `reward` and `rules`. Each objective uses `kind`, `amount`, and the fields listed above. The configured `amount` is the base requirement. For countable objectives, every new run uses at least three times that amount, with a further multiplier equal to the party size for party quests. Single-target locations, escorts and unique bounties still complete once. The Objectives page displays the effective counts. Active runs from earlier versions retain their saved targets. The reward supports `items` with `item` and `count`, `experience` in points, `denar` through Administration, and `commands` run with server authority. Reward commands can use `{player}` and `{uuid}`. Only put trusted, administrator-authored commands in the catalog.
 
@@ -84,4 +108,4 @@ This sets a base request of 32 bread, or 96 bread per participating player at ac
 
 World data lives at `<world>/ffb/quests.json`. Back it up alongside player data and Administration's world data. Inventory debits and inbox credits use a saved transaction receipt. Denar credits use Administration's wallet receipts. Arbitrary command rewards are checkpointed before execution to prevent replay. If a server stops during a command, check the result before manually reissuing that reward.
 
-Build with Java 21 using `./gradlew build` or `gradlew.bat build`. Run `./gradlew runGameTestServer` for the board and ledger regression suite. For companion testing, pass the local mod JARs using `-PcompanionMods` with your operating system's classpath separator. The distributed JAR contains no companion mods or test classes. The editable Blockbench project is in `art/Quest_Board.bbmodel`.
+Build with Java 21 using `./gradlew build` or `gradlew.bat build`. Run `./gradlew verifyQuestCatalog` to check catalog coverage, reward scaling, party targets and rotation persistence. Run `./gradlew runGameTestServer` for the board and ledger regression suite. For companion testing, pass the local mod JARs using `-PcompanionMods` with your operating system's classpath separator. The distributed JAR contains no companion mods or test classes. The editable Blockbench project is in `art/Quest_Board.bbmodel`.

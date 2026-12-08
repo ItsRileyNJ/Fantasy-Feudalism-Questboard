@@ -248,7 +248,7 @@ final class QuestMenu extends AbstractContainerMenu {
 
     private void accept(QuestLedger.Offer offer, boolean party) {
         runtime.recover(player);
-        var run = runtime.ledger.accept(board, offer.key(), player.getUUID(), party, QuestRuntime.now());
+        var run = runtime.accept(player, board, offer.key(), party);
         for (UUID id : run.members.keySet()) {
             var online = runtime.server.getPlayerList().getPlayer(id);
             if (online != null) QuestRuntime.message(online, "Quest accepted: " + run.quest.title());
@@ -269,6 +269,12 @@ final class QuestMenu extends AbstractContainerMenu {
             if (run.party != null) details.add("Your contribution: " + run.members.get(player.getUUID()).contribution);
             if (run.expires > 0) details.add("Time remaining: " + remaining(run.expires));
             if (run.rotating) details.add("Board refresh in " + remaining(runtime.ledger.board(run.board).nextRotation));
+            for (var objective : quest.objectives()) {
+                if (objective.area() != null && objective.clue().isBlank()) {
+                    var destination = objective.area();
+                    details.add("Objective location: " + destination.dimension() + " · " + destination.x() + ", " + destination.y() + ", " + destination.z());
+                }
+            }
             if (quest.rules().originalBoard() || run.contract != null) {
                 var home = QuestRuntime.BoardLocation.parse(run.board);
                 var pos = home.position();
@@ -306,9 +312,10 @@ final class QuestMenu extends AbstractContainerMenu {
                 else if (partyTarget != target) info = "· Party ×" + partyTarget;
             }
             Button submit = null;
-            if (run != null && run.open(i) && objective.acceptsItems()) {
-                submit = logOnly ? disabled("Submit", "Visit a quest board to submit supplies.")
-                        : sheet.button("submit:" + run.id + ":" + i, "Submit", "Submit supplies from your inventory.",
+            if (run != null && run.open(i) && objective.acceptsItems() && !(QuestDefinition.Objective.parcelKind(objective.kind()) && objective.area() == null)) {
+                String actionLabel = QuestDefinition.Objective.parcelKind(objective.kind()) ? "Deliver" : "Submit";
+                submit = logOnly ? disabled(actionLabel, "Visit the appropriate quest board.")
+                        : sheet.button("submit:" + run.id + ":" + i, actionLabel, "Submit the required items from your inventory.",
                                 () -> runtime.submit(player, run.id, i, board));
             }
             sheet.rows.add(new Row(objectiveLabel(objective), info, count, target, submit));
@@ -325,11 +332,12 @@ final class QuestMenu extends AbstractContainerMenu {
         String target = objective.name();
         if (target.isEmpty() && objective.target() != null) {
             var key = ResourceLocation.parse(objective.target());
-            target = objective.acceptsItems() ? itemName(key)
+            target = (objective.acceptsItems() || objective.kind() == QuestDefinition.Kind.FISH || objective.kind() == QuestDefinition.Kind.BREW || objective.kind() == QuestDefinition.Kind.LOOT_DROP) ? itemName(key)
+                    : (objective.kind() == QuestDefinition.Kind.MINE || objective.kind() == QuestDefinition.Kind.HARVEST) ? BuiltInRegistries.BLOCK.get(key).getName().getString()
                     : BuiltInRegistries.ENTITY_TYPE.getOptional(key).map(type -> type.getDescription().getString())
                             .orElse(key.toString());
         }
-        return switch (objective.kind()) {
+        String label = switch (objective.kind()) {
             case HUNTING -> "Hunt " + target;
             case EXTERMINATION -> "Exterminate " + target;
             case GATHERING -> "Gather " + target;
@@ -340,7 +348,25 @@ final class QuestMenu extends AbstractContainerMenu {
             case DUNGEON -> "Defeat " + target + " in the dungeon";
             case DEFEND -> "Defend against " + target;
             case POPULATION -> "Increase the " + target + " population";
+            case MINE -> "Mine " + target;
+            case HARVEST -> "Harvest mature " + target;
+            case FISH -> "Catch " + target;
+            case BREW -> "Brew " + target;
+            case HONEY -> "Harvest honey or honeycomb";
+            case CURE -> "Cure a zombie villager";
+            case TRIAL -> "Complete a trial spawner encounter";
+            case VAULT -> "Unlock a trial chamber vault";
+            case HEAL -> "Heal another player with a potion";
+            case LOOT_DROP -> "Collect dropped " + target;
+            case PARCEL, SMUGGLE -> objective.area() == null ? "Carry the sealed parcel to another village" : "Deliver the sealed parcel to the destination board";
         };
+        if (objective.condition().equals("armored")) label += " in full armor";
+        if (objective.condition().equals("enhanced")) label += " with effects or enchanted gear";
+        if (objective.enchantment() != null) label += " (" + objective.enchantment().replace("minecraft:", "") + " " + objective.enchantmentLevel() + "+)";
+        if (objective.potion() != null) label += " (" + objective.potion().replace("minecraft:", "") + ")";
+        if (objective.dimension() != null) label += " in " + objective.dimension().replace("minecraft:", "").replace('_', ' ');
+        if (objective.structure() != null) label += " in " + objective.structure().replace("minecraft:", "").replace('_', ' ');
+        return label;
     }
 
     private static String itemName(ResourceLocation id) {

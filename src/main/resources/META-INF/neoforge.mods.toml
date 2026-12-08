@@ -34,3 +34,6 @@ type="optional"
 versionRange="[0,)"
 ordering="AFTER"
 side="SERVER"
+
+[[mixins]]
+config="ffb.mixins.json"

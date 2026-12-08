@@ -1,0 +1,1302 @@
+[
+  {
+    "id": "pest_control",
+    "title": "Pest Control",
+    "description": "Clear out dangerous spiders.",
+    "objectives": [
+      {
+        "kind": "HUNTING",
+        "amount": 5,
+        "target": "minecraft:spider",
+        "maxAmount": 10,
+        "variants": [
+          "minecraft:spider",
+          "minecraft:cave_spider"
+        ]
+      }
+    ],
+    "reward": {
+      "items": [
+        {
+          "item": "minecraft:emerald",
+          "count": 8
+        }
+      ],
+      "experience": 32
+    },
+    "rules": {
+      "originalBoard": true,
+      "availability": "RECURRING",
+      "cooldownSeconds": 86400
+    },
+    "sequential": false
+  },
+  {
+    "id": "restless_dead",
+    "title": "Restless Dead",
+    "description": "Put the restless dead to rest.",
+    "objectives": [
+      {
+        "kind": "HUNTING",
+        "amount": 8,
+        "target": "minecraft:zombie",
+        "maxAmount": 15,
+        "variants": [
+          "minecraft:zombie",
+          "minecraft:skeleton"
+        ]
+      }
+    ],
+    "reward": {
+      "items": [
+        {
+          "item": "minecraft:emerald",
+          "count": 11
+        }
+      ],
+      "experience": 44
+    },
+    "rules": {
+      "originalBoard": true,
+      "availability": "RECURRING",
+      "cooldownSeconds": 86400
+    },
+    "sequential": false
+  },
+  {
+    "id": "kings_timber",
+    "title": "The King's Timber",
+    "description": "Bring timber for the builders.",
+    "objectives": [
+      {
+        "kind": "GATHERING",
+        "amount": 16,
+        "target": "minecraft:oak_log",
+        "maxAmount": 32,
+        "variants": [
+          "minecraft:oak_log",
+          "minecraft:spruce_log",
+          "minecraft:birch_log",
+          "minecraft:dark_oak_log"
+        ]
+      }
+    ],
+    "reward": {
+      "items": [
+        {
+          "item": "minecraft:emerald",
+          "count": 10
+        }
+      ],
+      "experience": 40
+    },
+    "rules": {
+      "originalBoard": true,
+      "availability": "RECURRING",
+      "cooldownSeconds": 86400
+    },
+    "sequential": false
+  },
+  {
+    "id": "feeding_town",
+    "title": "Feeding the Town",
+    "description": "Deliver food for the settlement.",
+    "objectives": [
+      {
+        "kind": "GATHERING",
+        "amount": 12,
+        "target": "minecraft:bread",
+        "maxAmount": 24,
+        "variants": [
+          "minecraft:bread",
+          "minecraft:carrot",
+          "minecraft:potato",
+          "minecraft:cooked_beef",
+          "minecraft:cooked_porkchop"
+        ]
+      }
+    ],
+    "reward": {
+      "items": [
+        {
+          "item": "minecraft:emerald",
+          "count": 9
+        }
+      ],
+      "experience": 36
+    },
+    "rules": {
+      "originalBoard": true,
+      "availability": "RECURRING",
+      "cooldownSeconds": 86400
+    },
+    "sequential": false
+  },
+  {
+    "id": "monster_remains",
+    "title": "Monster Remains",
+    "description": "Bring back proof of the monsters' defeat.",
+    "objectives": [
+      {
+        "kind": "GATHERING",
+        "amount": 3,
+        "target": "minecraft:phantom_membrane",
+        "maxAmount": 6,
+        "variants": [
+          "minecraft:phantom_membrane",
+          "minecraft:ghast_tear",
+          "minecraft:magma_cream",
+          "minecraft:blaze_rod"
+        ]
+      }
+    ],
+    "reward": {
+      "items": [
+        {
+          "item": "minecraft:emerald",
+          "count": 8
+        }
+      ],
+      "experience": 32
+    },
+    "rules": {
+      "originalBoard": true,
+      "availability": "RECURRING",
+      "cooldownSeconds": 86400
+    },
+    "sequential": false
+  },
+  {
+    "id": "fishermans_contract",
+    "title": "The Fisherman's Contract",
+    "description": "Catch the fish, then deliver them to the board.",
+    "objectives": [
+      {
+        "kind": "FISH",
+        "amount": 4,
+        "target": "minecraft:cod"
+      },
+      {
+        "kind": "GATHERING",
+        "amount": 4,
+        "target": "minecraft:cod"
+      }
+    ],
+    "reward": {
+      "items": [
+        {
+          "item": "minecraft:emerald",
+          "count": 12
+        }
+      ],
+      "experience": 48
+    },
+    "rules": {
+      "originalBoard": true,
+      "availability": "RECURRING",
+      "cooldownSeconds": 86400
+    },
+    "sequential": false
+  },
+  {
+    "id": "brewers_request",
+    "title": "A Brewer's Request",
+    "description": "Brew healing potions and deliver them.",
+    "objectives": [
+      {
+        "kind": "BREW",
+        "amount": 2,
+        "target": "minecraft:potion",
+        "potion": "minecraft:healing"
+      },
+      {
+        "kind": "GATHERING",
+        "amount": 2,
+        "target": "minecraft:potion",
+        "potion": "minecraft:healing"
+      }
+    ],
+    "reward": {
+      "items": [
+        {
+          "item": "minecraft:emerald",
+          "count": 16
+        }
+      ],
+      "experience": 64
+    },
+    "rules": {
+      "originalBoard": true,
+      "availability": "RECURRING",
+      "cooldownSeconds": 86400
+    },
+    "sequential": false
+  },
+  {
+    "id": "the_cull",
+    "title": "The Cull",
+    "description": "Thin the ranks of several hostile creatures.",
+    "objectives": [
+      {
+        "kind": "HUNTING",
+        "amount": 5,
+        "target": "minecraft:zombie"
+      },
+      {
+        "kind": "HUNTING",
+        "amount": 5,
+        "target": "minecraft:skeleton"
+      },
+      {
+        "kind": "HUNTING",
+        "amount": 3,
+        "target": "minecraft:creeper"
+      }
+    ],
+    "reward": {
+      "items": [
+        {
+          "item": "minecraft:emerald",
+          "count": 18
+        }
+      ],
+      "experience": 72
+    },
+    "rules": {
+      "originalBoard": true,
+      "availability": "RECURRING",
+      "cooldownSeconds": 86400
+    },
+    "sequential": false
+  },
+  {
+    "id": "into_depths",
+    "title": "Into the Depths",
+    "description": "Mine the requested ore.",
+    "objectives": [
+      {
+        "kind": "MINE",
+        "amount": 8,
+        "target": "minecraft:iron_ore",
+        "maxAmount": 16,
+        "variants": [
+          "minecraft:iron_ore",
+          "minecraft:deepslate_iron_ore",
+          "minecraft:coal_ore",
+          "minecraft:copper_ore"
+        ]
+      }
+    ],
+    "reward": {
+      "items": [
+        {
+          "item": "minecraft:emerald",
+          "count": 10
+        }
+      ],
+      "experience": 40
+    },
+    "rules": {
+      "originalBoard": true,
+      "availability": "RECURRING",
+      "cooldownSeconds": 86400
+    },
+    "sequential": false
+  },
+  {
+    "id": "pillager_menace",
+    "title": "The Pillager Menace",
+    "description": "Drive out the raiders.",
+    "objectives": [
+      {
+        "kind": "HUNTING",
+        "amount": 5,
+        "target": "minecraft:pillager",
+        "maxAmount": 9
+      }
+    ],
+    "reward": {
+      "items": [
+        {
+          "item": "minecraft:emerald",
+          "count": 14
+        }
+      ],
+      "experience": 56
+    },
+    "rules": {
+      "originalBoard": true,
+      "availability": "RECURRING",
+      "cooldownSeconds": 86400
+    },
+    "sequential": false
+  },
+  {
+    "id": "bountiful_harvest",
+    "title": "A Bountiful Harvest",
+    "description": "Harvest fully grown crops.",
+    "objectives": [
+      {
+        "kind": "HARVEST",
+        "amount": 16,
+        "target": "minecraft:wheat",
+        "maxAmount": 32,
+        "variants": [
+          "minecraft:wheat",
+          "minecraft:carrots",
+          "minecraft:potatoes",
+          "minecraft:beetroots"
+        ]
+      }
+    ],
+    "reward": {
+      "items": [
+        {
+          "item": "minecraft:emerald",
+          "count": 10
+        }
+      ],
+      "experience": 40
+    },
+    "rules": {
+      "originalBoard": true,
+      "availability": "RECURRING",
+      "cooldownSeconds": 86400
+    },
+    "sequential": false
+  },
+  {
+    "id": "alchemists_ingredients",
+    "title": "The Alchemist's Ingredients",
+    "description": "Gather ingredients for the alchemist.",
+    "objectives": [
+      {
+        "kind": "GATHERING",
+        "amount": 8,
+        "target": "minecraft:nether_wart"
+      },
+      {
+        "kind": "GATHERING",
+        "amount": 3,
+        "target": "minecraft:blaze_powder"
+      },
+      {
+        "kind": "GATHERING",
+        "amount": 4,
+        "target": "minecraft:spider_eye"
+      }
+    ],
+    "reward": {
+      "items": [
+        {
+          "item": "minecraft:emerald",
+          "count": 18
+        }
+      ],
+      "experience": 72
+    },
+    "rules": {
+      "originalBoard": true,
+      "availability": "RECURRING",
+      "cooldownSeconds": 86400
+    },
+    "sequential": false
+  },
+  {
+    "id": "slayer_of_beasts",
+    "title": "Slayer of Beasts",
+    "description": "Hunt powerful creatures.",
+    "objectives": [
+      {
+        "kind": "HUNTING",
+        "amount": 1,
+        "target": "minecraft:ravager",
+        "maxAmount": 2,
+        "variants": [
+          "minecraft:ravager",
+          "minecraft:hoglin"
+        ]
+      }
+    ],
+    "reward": {
+      "items": [
+        {
+          "item": "minecraft:emerald",
+          "count": 24
+        }
+      ],
+      "experience": 96
+    },
+    "rules": {
+      "originalBoard": true,
+      "availability": "RECURRING",
+      "cooldownSeconds": 86400
+    },
+    "sequential": false
+  },
+  {
+    "id": "royal_courier",
+    "title": "The Royal Courier",
+    "description": "Carry the issued sealed parcel to the destination, then return to this board.",
+    "objectives": [
+      {
+        "kind": "PARCEL",
+        "amount": 1
+      }
+    ],
+    "reward": {
+      "items": [
+        {
+          "item": "minecraft:emerald",
+          "count": 12
+        }
+      ],
+      "experience": 48
+    },
+    "rules": {
+      "originalBoard": true,
+      "availability": "RECURRING",
+      "cooldownSeconds": 86400,
+      "lateJoin": false
+    },
+    "sequential": false
+  },
+  {
+    "id": "infestation",
+    "title": "Infestation",
+    "description": "Destroy monster spawners.",
+    "objectives": [
+      {
+        "kind": "MINE",
+        "amount": 1,
+        "target": "minecraft:spawner"
+      }
+    ],
+    "reward": {
+      "items": [
+        {
+          "item": "minecraft:emerald",
+          "count": 18
+        }
+      ],
+      "experience": 72
+    },
+    "rules": {
+      "originalBoard": true,
+      "availability": "RECURRING",
+      "cooldownSeconds": 86400
+    },
+    "sequential": false
+  },
+  {
+    "id": "master_huntsman",
+    "title": "Master Huntsman",
+    "description": "Hunt game and bring back its meat and hides.",
+    "objectives": [
+      {
+        "kind": "HUNTING",
+        "amount": 5,
+        "target": "minecraft:cow"
+      },
+      {
+        "kind": "GATHERING",
+        "amount": 5,
+        "target": "minecraft:beef"
+      },
+      {
+        "kind": "GATHERING",
+        "amount": 3,
+        "target": "minecraft:leather"
+      }
+    ],
+    "reward": {
+      "items": [
+        {
+          "item": "minecraft:emerald",
+          "count": 14
+        }
+      ],
+      "experience": 56
+    },
+    "rules": {
+      "originalBoard": true,
+      "availability": "RECURRING",
+      "cooldownSeconds": 86400
+    },
+    "sequential": false
+  },
+  {
+    "id": "hellbound",
+    "title": "Hellbound",
+    "description": "Hunt monsters in the Nether.",
+    "objectives": [
+      {
+        "kind": "HUNTING",
+        "amount": 4,
+        "target": "minecraft:blaze",
+        "maxAmount": 7,
+        "dimension": "minecraft:the_nether",
+        "variants": [
+          "minecraft:blaze",
+          "minecraft:magma_cube",
+          "minecraft:hoglin",
+          "minecraft:zombified_piglin"
+        ]
+      }
+    ],
+    "reward": {
+      "items": [
+        {
+          "item": "minecraft:emerald",
+          "count": 18
+        }
+      ],
+      "experience": 72
+    },
+    "rules": {
+      "originalBoard": true,
+      "availability": "RECURRING",
+      "cooldownSeconds": 86400
+    },
+    "sequential": false
+  },
+  {
+    "id": "enchanters_request",
+    "title": "The Enchanter's Request",
+    "description": "Deliver an iron sword with Sharpness II or higher.",
+    "objectives": [
+      {
+        "kind": "GATHERING",
+        "amount": 1,
+        "target": "minecraft:iron_sword",
+        "enchantment": "minecraft:sharpness",
+        "enchantmentLevel": 2
+      }
+    ],
+    "reward": {
+      "items": [
+        {
+          "item": "minecraft:emerald",
+          "count": 20
+        }
+      ],
+      "experience": 80
+    },
+    "rules": {
+      "originalBoard": true,
+      "availability": "RECURRING",
+      "cooldownSeconds": 86400
+    },
+    "sequential": false
+  },
+  {
+    "id": "apiarist",
+    "title": "The Apiarist",
+    "description": "Harvest honey or honeycomb from full hives or nests.",
+    "objectives": [
+      {
+        "kind": "HONEY",
+        "amount": 3,
+        "target": "minecraft:honeycomb",
+        "maxAmount": 6
+      }
+    ],
+    "reward": {
+      "items": [
+        {
+          "item": "minecraft:emerald",
+          "count": 12
+        }
+      ],
+      "experience": 48
+    },
+    "rules": {
+      "originalBoard": true,
+      "availability": "RECURRING",
+      "cooldownSeconds": 86400
+    },
+    "sequential": false
+  },
+  {
+    "id": "eye_for_treasure",
+    "title": "An Eye for Treasure",
+    "description": "Recover a rare treasure found in structure loot.",
+    "objectives": [
+      {
+        "kind": "GATHERING",
+        "target": "minecraft:heart_of_the_sea",
+        "amount": 1,
+        "variants": [
+          "minecraft:heart_of_the_sea",
+          "minecraft:echo_shard"
+        ]
+      }
+    ],
+    "reward": {
+      "items": [
+        {
+          "item": "minecraft:emerald",
+          "count": 20
+        }
+      ],
+      "experience": 80
+    },
+    "rules": {
+      "originalBoard": true,
+      "availability": "RECURRING",
+      "cooldownSeconds": 86400
+    },
+    "sequential": false
+  },
+  {
+    "id": "legendary_hunt",
+    "title": "The Legendary Hunt",
+    "description": "Defeat an exceptionally powerful beast.",
+    "objectives": [
+      {
+        "kind": "HUNTING",
+        "amount": 1,
+        "target": "minecraft:ender_dragon",
+        "unique": true
+      }
+    ],
+    "reward": {
+      "items": [
+        {
+          "item": "minecraft:emerald",
+          "count": 48
+        }
+      ],
+      "experience": 192
+    },
+    "rules": {
+      "originalBoard": true,
+      "availability": "RECURRING",
+      "cooldownSeconds": 86400
+    },
+    "sequential": false
+  },
+  {
+    "id": "the_collector",
+    "title": "The Collector",
+    "description": "Return a complete assortment of crystals and precious stones.",
+    "objectives": [
+      {
+        "kind": "GATHERING",
+        "amount": 8,
+        "target": "minecraft:amethyst_shard"
+      },
+      {
+        "kind": "GATHERING",
+        "amount": 8,
+        "target": "minecraft:lapis_lazuli"
+      },
+      {
+        "kind": "GATHERING",
+        "amount": 2,
+        "target": "minecraft:diamond"
+      }
+    ],
+    "reward": {
+      "items": [
+        {
+          "item": "minecraft:emerald",
+          "count": 32
+        }
+      ],
+      "experience": 128
+    },
+    "rules": {
+      "originalBoard": true,
+      "availability": "RECURRING",
+      "cooldownSeconds": 86400
+    },
+    "sequential": false
+  },
+  {
+    "id": "nether_expedition",
+    "title": "The Nether Expedition",
+    "description": "Recover valuable resources from the Nether.",
+    "objectives": [
+      {
+        "kind": "GATHERING",
+        "amount": 16,
+        "target": "minecraft:quartz"
+      },
+      {
+        "kind": "GATHERING",
+        "amount": 1,
+        "target": "minecraft:ancient_debris"
+      }
+    ],
+    "reward": {
+      "items": [
+        {
+          "item": "minecraft:emerald",
+          "count": 28
+        }
+      ],
+      "experience": 112
+    },
+    "rules": {
+      "originalBoard": true,
+      "availability": "RECURRING",
+      "cooldownSeconds": 86400
+    },
+    "sequential": false
+  },
+  {
+    "id": "lost_relics",
+    "title": "Lost Relics",
+    "description": "Recover a specified music disc.",
+    "objectives": [
+      {
+        "kind": "GATHERING",
+        "amount": 1,
+        "target": "minecraft:music_disc_13",
+        "variants": [
+          "minecraft:music_disc_13",
+          "minecraft:music_disc_cat",
+          "minecraft:music_disc_otherside",
+          "minecraft:music_disc_relic"
+        ]
+      }
+    ],
+    "reward": {
+      "items": [
+        {
+          "item": "minecraft:emerald",
+          "count": 18
+        }
+      ],
+      "experience": 72
+    },
+    "rules": {
+      "originalBoard": true,
+      "availability": "RECURRING",
+      "cooldownSeconds": 86400
+    },
+    "sequential": false
+  },
+  {
+    "id": "beast_within",
+    "title": "The Beast Within",
+    "description": "Defeat monsters strengthened by effects or enchanted gear.",
+    "objectives": [
+      {
+        "kind": "HUNTING",
+        "amount": 2,
+        "target": "minecraft:zombie",
+        "condition": "enhanced",
+        "variants": [
+          "minecraft:zombie",
+          "minecraft:skeleton"
+        ]
+      }
+    ],
+    "reward": {
+      "items": [
+        {
+          "item": "minecraft:emerald",
+          "count": 22
+        }
+      ],
+      "experience": 88
+    },
+    "rules": {
+      "originalBoard": true,
+      "availability": "RECURRING",
+      "cooldownSeconds": 86400
+    },
+    "sequential": false
+  },
+  {
+    "id": "farmers_remedy",
+    "title": "A Farmer's Remedy",
+    "description": "Cure zombie villagers.",
+    "objectives": [
+      {
+        "kind": "CURE",
+        "amount": 1,
+        "target": "minecraft:zombie_villager"
+      }
+    ],
+    "reward": {
+      "items": [
+        {
+          "item": "minecraft:emerald",
+          "count": 20
+        }
+      ],
+      "experience": 80
+    },
+    "rules": {
+      "originalBoard": true,
+      "availability": "RECURRING",
+      "cooldownSeconds": 86400
+    },
+    "sequential": false
+  },
+  {
+    "id": "beyond_portal",
+    "title": "Beyond the Portal",
+    "description": "Hunt creatures in the End.",
+    "objectives": [
+      {
+        "kind": "HUNTING",
+        "amount": 8,
+        "target": "minecraft:enderman",
+        "dimension": "minecraft:the_end"
+      },
+      {
+        "kind": "HUNTING",
+        "amount": 2,
+        "target": "minecraft:shulker",
+        "dimension": "minecraft:the_end"
+      }
+    ],
+    "reward": {
+      "items": [
+        {
+          "item": "minecraft:emerald",
+          "count": 30
+        }
+      ],
+      "experience": 120
+    },
+    "rules": {
+      "originalBoard": true,
+      "availability": "RECURRING",
+      "cooldownSeconds": 86400
+    },
+    "sequential": false
+  },
+  {
+    "id": "dragons_remains",
+    "title": "The Dragon's Remains",
+    "description": "Recover dragon's breath for the alchemists.",
+    "objectives": [
+      {
+        "kind": "GATHERING",
+        "amount": 3,
+        "target": "minecraft:dragon_breath",
+        "maxAmount": 6
+      }
+    ],
+    "reward": {
+      "items": [
+        {
+          "item": "minecraft:emerald",
+          "count": 24
+        }
+      ],
+      "experience": 96
+    },
+    "rules": {
+      "originalBoard": true,
+      "availability": "RECURRING",
+      "cooldownSeconds": 86400
+    },
+    "sequential": false
+  },
+  {
+    "id": "night_terror",
+    "title": "The Night Terror",
+    "description": "Hunt phantoms that plague the night.",
+    "objectives": [
+      {
+        "kind": "HUNTING",
+        "amount": 4,
+        "target": "minecraft:phantom",
+        "maxAmount": 8
+      }
+    ],
+    "reward": {
+      "items": [
+        {
+          "item": "minecraft:emerald",
+          "count": 16
+        }
+      ],
+      "experience": 64
+    },
+    "rules": {
+      "originalBoard": true,
+      "availability": "RECURRING",
+      "cooldownSeconds": 86400
+    },
+    "sequential": false
+  },
+  {
+    "id": "wardens_domain",
+    "title": "The Warden's Domain",
+    "description": "Recover echo shards from the ancient cities.",
+    "objectives": [
+      {
+        "kind": "GATHERING",
+        "amount": 1,
+        "target": "minecraft:echo_shard"
+      }
+    ],
+    "reward": {
+      "items": [
+        {
+          "item": "minecraft:emerald",
+          "count": 24
+        }
+      ],
+      "experience": 96
+    },
+    "rules": {
+      "originalBoard": true,
+      "availability": "RECURRING",
+      "cooldownSeconds": 86400
+    },
+    "sequential": false
+  },
+  {
+    "id": "trial_of_courage",
+    "title": "The Trial of Courage",
+    "description": "Complete trial spawner encounters in trial chambers.",
+    "objectives": [
+      {
+        "kind": "TRIAL",
+        "amount": 1,
+        "target": "minecraft:trial_spawner",
+        "structure": "minecraft:trial_chambers"
+      }
+    ],
+    "reward": {
+      "items": [
+        {
+          "item": "minecraft:emerald",
+          "count": 24
+        }
+      ],
+      "experience": 96
+    },
+    "rules": {
+      "originalBoard": true,
+      "availability": "RECURRING",
+      "cooldownSeconds": 86400
+    },
+    "sequential": false
+  },
+  {
+    "id": "vault_hunter",
+    "title": "The Vault Hunter",
+    "description": "Unlock different trial chamber vaults.",
+    "objectives": [
+      {
+        "kind": "VAULT",
+        "amount": 1,
+        "target": "minecraft:vault",
+        "structure": "minecraft:trial_chambers"
+      }
+    ],
+    "reward": {
+      "items": [
+        {
+          "item": "minecraft:emerald",
+          "count": 24
+        }
+      ],
+      "experience": 96
+    },
+    "rules": {
+      "originalBoard": true,
+      "availability": "RECURRING",
+      "cooldownSeconds": 86400
+    },
+    "sequential": false
+  },
+  {
+    "id": "tidebreaker",
+    "title": "The Tidebreaker",
+    "description": "Slay guardians and an elder guardian.",
+    "objectives": [
+      {
+        "kind": "HUNTING",
+        "amount": 4,
+        "target": "minecraft:guardian"
+      },
+      {
+        "kind": "HUNTING",
+        "amount": 1,
+        "target": "minecraft:elder_guardian",
+        "unique": true
+      }
+    ],
+    "reward": {
+      "items": [
+        {
+          "item": "minecraft:emerald",
+          "count": 30
+        }
+      ],
+      "experience": 120
+    },
+    "rules": {
+      "originalBoard": true,
+      "availability": "RECURRING",
+      "cooldownSeconds": 86400
+    },
+    "sequential": false
+  },
+  {
+    "id": "smugglers_route",
+    "title": "The Smuggler's Route",
+    "description": "Carry a sealed parcel to the destination. Death before delivery fails the quest.",
+    "objectives": [
+      {
+        "kind": "SMUGGLE",
+        "amount": 1
+      }
+    ],
+    "reward": {
+      "items": [
+        {
+          "item": "minecraft:emerald",
+          "count": 18
+        }
+      ],
+      "experience": 72
+    },
+    "rules": {
+      "originalBoard": true,
+      "availability": "RECURRING",
+      "cooldownSeconds": 86400,
+      "lateJoin": false
+    },
+    "sequential": false
+  },
+  {
+    "id": "worthy_adversary",
+    "title": "A Worthy Adversary",
+    "description": "Defeat monsters wearing armor in all four armor slots.",
+    "objectives": [
+      {
+        "kind": "HUNTING",
+        "amount": 1,
+        "target": "minecraft:zombie",
+        "condition": "armored",
+        "variants": [
+          "minecraft:zombie",
+          "minecraft:skeleton"
+        ]
+      }
+    ],
+    "reward": {
+      "items": [
+        {
+          "item": "minecraft:emerald",
+          "count": 20
+        }
+      ],
+      "experience": 80
+    },
+    "rules": {
+      "originalBoard": true,
+      "availability": "RECURRING",
+      "cooldownSeconds": 86400
+    },
+    "sequential": false
+  },
+  {
+    "id": "withered_kingdom",
+    "title": "The Withered Kingdom",
+    "description": "Collect skulls dropped by wither skeletons, then defeat the Wither.",
+    "objectives": [
+      {
+        "kind": "LOOT_DROP",
+        "amount": 1,
+        "target": "minecraft:wither_skeleton_skull"
+      },
+      {
+        "kind": "HUNTING",
+        "amount": 1,
+        "target": "minecraft:wither",
+        "unique": true
+      }
+    ],
+    "reward": {
+      "items": [
+        {
+          "item": "minecraft:emerald",
+          "count": 48
+        }
+      ],
+      "experience": 192
+    },
+    "rules": {
+      "originalBoard": true,
+      "availability": "RECURRING",
+      "cooldownSeconds": 86400
+    },
+    "sequential": true
+  },
+  {
+    "id": "hells_fortress",
+    "title": "Hell's Fortress",
+    "description": "Clear blazes and wither skeletons from a Nether fortress.",
+    "objectives": [
+      {
+        "kind": "HUNTING",
+        "amount": 4,
+        "target": "minecraft:blaze",
+        "structure": "minecraft:fortress"
+      },
+      {
+        "kind": "HUNTING",
+        "amount": 4,
+        "target": "minecraft:wither_skeleton",
+        "structure": "minecraft:fortress"
+      }
+    ],
+    "reward": {
+      "items": [
+        {
+          "item": "minecraft:emerald",
+          "count": 24
+        }
+      ],
+      "experience": 96
+    },
+    "rules": {
+      "originalBoard": true,
+      "availability": "RECURRING",
+      "cooldownSeconds": 86400
+    },
+    "sequential": false
+  },
+  {
+    "id": "ender_hunt",
+    "title": "The Ender Hunt",
+    "description": "Return ender pearls and shulker shells.",
+    "objectives": [
+      {
+        "kind": "GATHERING",
+        "amount": 8,
+        "target": "minecraft:ender_pearl"
+      },
+      {
+        "kind": "GATHERING",
+        "amount": 4,
+        "target": "minecraft:shulker_shell"
+      }
+    ],
+    "reward": {
+      "items": [
+        {
+          "item": "minecraft:emerald",
+          "count": 28
+        }
+      ],
+      "experience": 112
+    },
+    "rules": {
+      "originalBoard": true,
+      "availability": "RECURRING",
+      "cooldownSeconds": 86400
+    },
+    "sequential": false
+  },
+  {
+    "id": "kings_champion",
+    "title": "The King's Champion",
+    "description": "Face increasingly powerful opponents in sequence.",
+    "objectives": [
+      {
+        "kind": "HUNTING",
+        "amount": 4,
+        "target": "minecraft:zombie"
+      },
+      {
+        "kind": "HUNTING",
+        "amount": 3,
+        "target": "minecraft:pillager"
+      },
+      {
+        "kind": "HUNTING",
+        "amount": 1,
+        "target": "minecraft:ravager"
+      },
+      {
+        "kind": "HUNTING",
+        "amount": 1,
+        "target": "minecraft:wither",
+        "unique": true
+      }
+    ],
+    "reward": {
+      "items": [
+        {
+          "item": "minecraft:emerald",
+          "count": 48
+        }
+      ],
+      "experience": 192
+    },
+    "rules": {
+      "originalBoard": true,
+      "availability": "RECURRING",
+      "cooldownSeconds": 86400
+    },
+    "sequential": true
+  },
+  {
+    "id": "field_medic",
+    "title": "The Field Medic",
+    "description": "Use splash potions of healing to restore health to other players.",
+    "objectives": [
+      {
+        "kind": "HEAL",
+        "amount": 3,
+        "target": "minecraft:player"
+      }
+    ],
+    "reward": {
+      "items": [
+        {
+          "item": "minecraft:emerald",
+          "count": 16
+        }
+      ],
+      "experience": 64
+    },
+    "rules": {
+      "originalBoard": true,
+      "availability": "RECURRING",
+      "cooldownSeconds": 86400
+    },
+    "sequential": false
+  },
+  {
+    "id": "unseen_horror",
+    "title": "The Unseen Horror",
+    "description": "Slay the Warden.",
+    "objectives": [
+      {
+        "kind": "HUNTING",
+        "amount": 1,
+        "target": "minecraft:warden",
+        "unique": true
+      }
+    ],
+    "reward": {
+      "items": [
+        {
+          "item": "minecraft:emerald",
+          "count": 48
+        }
+      ],
+      "experience": 192
+    },
+    "rules": {
+      "originalBoard": true,
+      "availability": "RECURRING",
+      "cooldownSeconds": 86400
+    },
+    "sequential": false
+  }
+]

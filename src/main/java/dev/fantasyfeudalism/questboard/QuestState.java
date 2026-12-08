@@ -47,6 +47,11 @@ final class QuestState {
         int[] targets;
         int[] progress;
         int[] population;
+        String originVillage;
+        String parcelVillage;
+        UUID parcelOwner;
+        UUID parcelReward;
+        Map<Integer, java.util.Set<String>> credited = new LinkedHashMap<>();
         Map<UUID, Member> members = new LinkedHashMap<>();
         Map<UUID, java.util.List<ItemAmount>> deposits = new LinkedHashMap<>();
 

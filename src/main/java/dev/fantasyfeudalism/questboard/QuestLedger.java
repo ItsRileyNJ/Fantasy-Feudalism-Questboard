@@ -28,6 +28,7 @@ final class QuestLedger {
     interface Eligibility {
         int reputation(UUID player, String board);
         int rank(String board);
+        default boolean availableQuest(String board, QuestDefinition quest) { return true; }
     }
 
     // A null lookup means the provider is unavailable. An empty party means it confirmed disbanding.
@@ -146,6 +147,8 @@ final class QuestLedger {
         for (var offer : fixedOffers(key, board, rank)) reserve(offer.quest(), requirements);
         for (String id : pool) {
             var quest = catalog.template(id);
+            if (!eligibility.availableQuest(key, quest)) continue;
+            quest = new QuestDefinition(quest.id(), quest.title(), quest.description(), quest.objectives().stream().map(o -> o.roll(java.util.concurrent.ThreadLocalRandom.current())).toList(), quest.reward(), quest.rules(), quest.prerequisites(), quest.sequential());
             if (quest.rules().settlementRank() > rank || !reserve(quest, requirements)) continue;
             board.posted.put(id, quest);
             if (board.posted.size() == options.templateCount()) break;
@@ -173,7 +176,7 @@ final class QuestLedger {
         }
         for (String id : catalog.board(board.profile).pinned()) {
             var quest = catalog.quest(id);
-            if (quest.rules().settlementRank() <= rank) {
+            if (quest.rules().settlementRank() <= rank && eligibility.availableQuest(key, quest)) {
                 var offer = new Offer("p:" + board.id + ":" + id, quest, false, null);
                 if (available(offer)) result.add(offer);
             }
@@ -192,7 +195,7 @@ final class QuestLedger {
         // Apply the same rule to saved rotations, including worlds upgraded from earlier versions.
         board.posted.forEach((id, quest) -> {
             var offer = new Offer("r:" + board.id + ":" + board.generation + ":" + id, quest, true, null);
-            if (quest.rules().settlementRank() <= rank && available(offer) && reserve(quest, requirements)) result.add(offer);
+            if (quest.rules().settlementRank() <= rank && eligibility.availableQuest(key, quest) && available(offer) && reserve(quest, requirements)) result.add(offer);
         });
         return result;
     }
@@ -208,11 +211,12 @@ final class QuestLedger {
         return reserve(quest, requirements);
     }
 
-    private boolean failRuns(Predicate<Run> criterion) {
+    boolean failRuns(Predicate<Run> criterion) {
         var doomed = state.runs.values().stream().filter(criterion).toList();
         for (var run : doomed) {
             run.members.keySet().forEach(member -> state.failures.merge(member, 1, Integer::sum));
             run.deposits.forEach(this::parcelItems);
+            if (run.parcelReward != null) state.parcels.remove(run.parcelReward);
             state.runs.remove(run.id);
         }
         return !doomed.isEmpty();
@@ -341,7 +345,10 @@ final class QuestLedger {
         writable();
         var run = requireRun(id, player);
         run.members.remove(player);
-        if (run.members.isEmpty()) state.runs.remove(id);
+        if (run.members.isEmpty()) {
+            if (run.parcelReward != null) state.parcels.remove(run.parcelReward);
+            state.runs.remove(id);
+        }
         save();
     }
 
@@ -444,10 +451,11 @@ final class QuestLedger {
         return portions[index];
     }
 
-    void parcel(UUID recipient, Reward reward) {
-        if (reward.empty()) return;
+    UUID parcel(UUID recipient, Reward reward) {
+        if (reward.empty()) return null;
         UUID id = UUID.randomUUID();
         state.parcels.put(id, new Parcel(id, recipient, reward));
+        return id;
     }
 
     private void parcelItems(UUID recipient, List<ItemAmount> items) {

@@ -27,7 +27,7 @@ public record QuestDefinition(String id, String title, String description, List<
         if (prerequisites.contains(id)) throw new IllegalArgumentException("Quest cannot require itself");
     }
 
-    public enum Kind { HUNTING, EXTERMINATION, GATHERING, DELIVERY, EXPLORATION, BOUNTY, ESCORT, DUNGEON, DEFEND, POPULATION }
+    public enum Kind { HUNTING, EXTERMINATION, GATHERING, DELIVERY, EXPLORATION, BOUNTY, ESCORT, DUNGEON, DEFEND, POPULATION, MINE, HARVEST, FISH, BREW, HONEY, CURE, TRIAL, VAULT, HEAL, LOOT_DROP, PARCEL, SMUGGLE }
     public enum Availability { PERMANENT, ONE_TIME, RECURRING, LIMITED }
     public enum Distribution { INDIVIDUAL, SHARED, CONTRIBUTION, LEADER }
 
@@ -43,14 +43,27 @@ public record QuestDefinition(String id, String title, String description, List<
         }
     }
 
-    public record Objective(Kind kind, String target, int amount, String name, Area area, UUID entity, String clue) {
+    public record Objective(Kind kind, String target, int amount, String name, Area area, UUID entity, String clue, String dimension, String structure, String enchantment, int enchantmentLevel, String potion, String condition, boolean unique, int maxAmount, List<String> variants) {
+        public Objective(Kind kind, String target, int amount, String name, Area area, UUID entity, String clue) {
+            this(kind, target, amount, name, area, entity, clue, null, null, null, 0, null, null, false, 0, List.of());
+        }
         public Objective {
             if (kind == null) throw new IllegalArgumentException("Objective kind is required");
-            if (kind == Kind.EXPLORATION || kind == Kind.ESCORT) amount = 1;
+            if (kind == Kind.EXPLORATION || kind == Kind.ESCORT || parcelKind(kind) || unique) amount = 1;
+            if (maxAmount == 0) maxAmount = amount;
+            range(maxAmount, amount, 1_000_000, "maximum objective amount");
+            variants = variants == null ? List.of() : List.copyOf(variants);
+            variants.forEach(QuestDefinition::resource);
+            if (dimension != null) resource(dimension);
+            if (structure != null) resource(structure);
+            if (enchantment != null) { resource(enchantment); range(enchantmentLevel, 1, 255, "enchantment level"); }
+            if (potion != null) resource(potion);
+            condition = condition == null ? "" : condition;
+            if (!List.of("", "enhanced", "armored").contains(condition)) throw new IllegalArgumentException("Unknown kill condition " + condition);
             range(amount, 1, 1_000_000, "objective amount");
             name = bounded(name, 80, "entity name");
             clue = bounded(clue, 500, "clue");
-            if (kind != Kind.EXPLORATION && kind != Kind.ESCORT) resource(target);
+            if (kind != Kind.EXPLORATION && kind != Kind.ESCORT && !parcelKind(kind)) resource(target);
             switch (kind) {
                 case EXTERMINATION, DELIVERY, EXPLORATION, ESCORT, DUNGEON, DEFEND, POPULATION -> {
                     if (area == null) throw new IllegalArgumentException(kind + " requires an area");
@@ -65,13 +78,13 @@ public record QuestDefinition(String id, String title, String description, List<
 
         int requiredAmount(int partySize) {
             // Named single bounties, NPCs and locations represent unique completions.
-            boolean unique = switch (kind) {
-                case EXPLORATION, ESCORT -> true;
+            boolean single = unique || switch (kind) {
+                case EXPLORATION, ESCORT, PARCEL, SMUGGLE -> true;
                 case BOUNTY -> entity != null || amount == 1;
                 case HUNTING, EXTERMINATION, DUNGEON, DEFEND -> entity != null;
                 default -> false;
             };
-            return unique ? 1 : Math.multiplyExact(Math.multiplyExact(amount, MINIMUM_DIFFICULTY), partySize);
+            return single ? 1 : Math.multiplyExact(Math.multiplyExact(amount, MINIMUM_DIFFICULTY), partySize);
         }
 
         String requirementKey() {
@@ -80,12 +93,25 @@ public record QuestDefinition(String id, String title, String description, List<
                 case HUNTING, EXTERMINATION, BOUNTY, DUNGEON, DEFEND -> "kill:" + target;
                 case POPULATION -> "population:" + target;
                 case ESCORT -> "escort:" + entity;
+                case MINE, HARVEST -> "block:" + target;
+                case FISH, BREW, HONEY, LOOT_DROP -> "item:" + target;
+                case CURE, TRIAL, VAULT, HEAL -> kind.name() + ":" + target;
+                case PARCEL, SMUGGLE -> "parcel:" + (area == null ? "village" : area.dimension() + ":" + area.x() + ":" + area.y() + ":" + area.z());
                 case EXPLORATION -> "location:" + area.dimension() + ":" + area.x() + ":" + area.y() + ":" + area.z();
             };
         }
 
         boolean acceptsItems() {
-            return kind == Kind.GATHERING || kind == Kind.DELIVERY;
+            return kind == Kind.GATHERING || kind == Kind.DELIVERY || parcelKind(kind);
+        }
+
+        static boolean parcelKind(Kind kind) { return kind == Kind.PARCEL || kind == Kind.SMUGGLE; }
+
+        Objective roll(java.util.Random random) {
+            String selected = variants.isEmpty() ? target : variants.get(random.nextInt(variants.size()));
+            int count = amount + random.nextInt(maxAmount - amount + 1);
+            return new Objective(kind, selected, count, name, area, entity, clue, dimension, structure, enchantment,
+                    enchantmentLevel, potion, condition, unique, count, List.of());
         }
 
         boolean matchesKill(String type, String customName, UUID victim) {

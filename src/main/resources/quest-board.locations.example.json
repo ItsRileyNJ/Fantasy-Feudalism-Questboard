@@ -1,0 +1,293 @@
+{
+  "settlements": true,
+  "includeBuiltInQuests": false,
+  "rewardMultiplier": 4,
+  "denarPerEmerald": 10,
+  "boards": {
+    "configured_adventures": {
+      "pinned": [
+        "bounty_hunter",
+        "lost_expedition",
+        "dungeon_expedition",
+        "expedition_party",
+        "merchants_escort",
+        "royal_courier",
+        "smugglers_route"
+      ],
+      "templates": [],
+      "templateCount": 0,
+      "rotationSeconds": 0
+    }
+  },
+  "quests": [
+    {
+      "id": "bounty_hunter",
+      "title": "Bounty Hunter",
+      "description": "Hunt the named creature designated by the administrator.",
+      "objectives": [
+        {
+          "kind": "BOUNTY",
+          "amount": 1,
+          "target": "minecraft:zombie",
+          "name": "The Hollow Knight",
+          "unique": true,
+          "area": {
+            "dimension": "minecraft:overworld",
+            "x": 1000,
+            "y": 64,
+            "z": 1000,
+            "radius": 32
+          }
+        }
+      ],
+      "reward": {
+        "items": [
+          {
+            "item": "minecraft:emerald",
+            "count": 24
+          }
+        ],
+        "experience": 96
+      },
+      "rules": {
+        "originalBoard": true,
+        "availability": "RECURRING",
+        "cooldownSeconds": 86400
+      },
+      "sequential": false
+    },
+    {
+      "id": "lost_expedition",
+      "title": "Lost Expedition",
+      "description": "Find the designated ruin.",
+      "objectives": [
+        {
+          "kind": "EXPLORATION",
+          "amount": 1,
+          "area": {
+            "dimension": "minecraft:overworld",
+            "x": 1100,
+            "y": 64,
+            "z": 1000,
+            "radius": 32
+          },
+          "clue": "Follow the directions posted by the administrator."
+        }
+      ],
+      "reward": {
+        "items": [
+          {
+            "item": "minecraft:emerald",
+            "count": 16
+          }
+        ],
+        "experience": 64
+      },
+      "rules": {
+        "originalBoard": true,
+        "availability": "RECURRING",
+        "cooldownSeconds": 86400
+      },
+      "sequential": false
+    },
+    {
+      "id": "dungeon_expedition",
+      "title": "Dungeon Expedition",
+      "description": "Find the dungeon and defeat its inhabitants.",
+      "objectives": [
+        {
+          "kind": "EXPLORATION",
+          "amount": 1,
+          "area": {
+            "dimension": "minecraft:overworld",
+            "x": 1200,
+            "y": 64,
+            "z": 1000,
+            "radius": 32
+          }
+        },
+        {
+          "kind": "DUNGEON",
+          "amount": 4,
+          "target": "minecraft:skeleton",
+          "area": {
+            "dimension": "minecraft:overworld",
+            "x": 1200,
+            "y": 64,
+            "z": 1000,
+            "radius": 32
+          }
+        }
+      ],
+      "reward": {
+        "items": [
+          {
+            "item": "minecraft:emerald",
+            "count": 24
+          }
+        ],
+        "experience": 96
+      },
+      "rules": {
+        "originalBoard": true,
+        "availability": "RECURRING",
+        "cooldownSeconds": 86400
+      },
+      "sequential": true
+    },
+    {
+      "id": "expedition_party",
+      "title": "The Expedition Party",
+      "description": "Reach the designated location, defeat enemies and recover the requested item.",
+      "objectives": [
+        {
+          "kind": "EXPLORATION",
+          "amount": 1,
+          "area": {
+            "dimension": "minecraft:overworld",
+            "x": 1300,
+            "y": 64,
+            "z": 1000,
+            "radius": 32
+          }
+        },
+        {
+          "kind": "DUNGEON",
+          "amount": 4,
+          "target": "minecraft:zombie",
+          "area": {
+            "dimension": "minecraft:overworld",
+            "x": 1300,
+            "y": 64,
+            "z": 1000,
+            "radius": 32
+          }
+        },
+        {
+          "kind": "GATHERING",
+          "amount": 3,
+          "target": "minecraft:iron_ingot"
+        }
+      ],
+      "reward": {
+        "items": [
+          {
+            "item": "minecraft:emerald",
+            "count": 26
+          }
+        ],
+        "experience": 104
+      },
+      "rules": {
+        "originalBoard": true,
+        "availability": "RECURRING",
+        "cooldownSeconds": 86400
+      },
+      "sequential": true
+    },
+    {
+      "id": "merchants_escort",
+      "title": "The Merchant's Escort",
+      "description": "Escort the designated caravan NPC to its destination.",
+      "objectives": [
+        {
+          "kind": "ESCORT",
+          "amount": 1,
+          "area": {
+            "dimension": "minecraft:overworld",
+            "x": 1400,
+            "y": 64,
+            "z": 1000,
+            "radius": 32
+          },
+          "name": "Caravan Leader",
+          "entity": "00000000-0000-0000-0000-000000000000"
+        }
+      ],
+      "reward": {
+        "items": [
+          {
+            "item": "minecraft:emerald",
+            "count": 28
+          }
+        ],
+        "experience": 112
+      },
+      "rules": {
+        "originalBoard": true,
+        "availability": "RECURRING",
+        "cooldownSeconds": 86400
+      },
+      "sequential": false
+    },
+    {
+      "id": "royal_courier",
+      "title": "The Royal Courier",
+      "description": "Carry the issued sealed parcel to the destination, then return to this board.",
+      "objectives": [
+        {
+          "kind": "PARCEL",
+          "amount": 1,
+          "area": {
+            "dimension": "minecraft:overworld",
+            "x": 1500,
+            "y": 64,
+            "z": 1000,
+            "radius": 32
+          }
+        }
+      ],
+      "reward": {
+        "items": [
+          {
+            "item": "minecraft:emerald",
+            "count": 12
+          }
+        ],
+        "experience": 48
+      },
+      "rules": {
+        "originalBoard": true,
+        "availability": "RECURRING",
+        "cooldownSeconds": 86400,
+        "lateJoin": false
+      },
+      "sequential": false
+    },
+    {
+      "id": "smugglers_route",
+      "title": "The Smuggler's Route",
+      "description": "Carry a sealed parcel to the destination. Death before delivery fails the quest.",
+      "objectives": [
+        {
+          "kind": "SMUGGLE",
+          "amount": 1,
+          "area": {
+            "dimension": "minecraft:overworld",
+            "x": 1600,
+            "y": 64,
+            "z": 1000,
+            "radius": 32
+          }
+        }
+      ],
+      "reward": {
+        "items": [
+          {
+            "item": "minecraft:emerald",
+            "count": 18
+          }
+        ],
+        "experience": 72
+      },
+      "rules": {
+        "originalBoard": true,
+        "availability": "RECURRING",
+        "cooldownSeconds": 86400,
+        "lateJoin": false
+      },
+      "sequential": false
+    }
+  ],
+  "templates": []
+}

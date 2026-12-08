@@ -3,7 +3,7 @@ plugins {
     id 'net.neoforged.moddev' version '2.0.148'
 }
 group = 'dev.fantasyfeudalism'
-version = '0.1.3'
+version = '0.1.4'
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 sourceSets {
     gameTest {
@@ -42,3 +42,10 @@ tasks.register('verifyQuestBoardModels', JavaExec) {
     javaLauncher = javaToolchains.launcherFor(java.toolchain)
 }
 tasks.named('check') { dependsOn 'verifyQuestBoardModels' }
+
+tasks.register('verifyQuestCatalog', JavaExec) {
+    classpath = sourceSets.gameTest.runtimeClasspath
+    mainClass = 'dev.fantasyfeudalism.questboard.QuestCatalogTest'
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+}
+tasks.named('check') { dependsOn 'verifyQuestCatalog' }

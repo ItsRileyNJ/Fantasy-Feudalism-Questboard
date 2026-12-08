@@ -1,5 +1,8 @@
 {
   "settlements": true,
+  "includeBuiltInQuests": true,
+  "rewardMultiplier": 4,
+  "denarPerEmerald": 10,
   "boards": {
     "default": {
       "pinned": ["first_contract"],

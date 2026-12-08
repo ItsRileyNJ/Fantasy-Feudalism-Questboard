@@ -46,6 +46,7 @@ public final class QuestBoardMod {
     static final DeferredBlock<QuestBoardBlock> BOARD = BLOCKS.register("quest_board",
             () -> new QuestBoardBlock(BlockBehaviour.Properties.of().strength(3.0F, 3600000.0F)
                     .sound(SoundType.WOOD).noOcclusion().pushReaction(PushReaction.BLOCK)));
+    static final DeferredItem<Item> SEALED_PARCEL = ITEMS.register("sealed_parcel", () -> new Item(new Item.Properties().stacksTo(1)));
     static final DeferredItem<BlockItem> BOARD_ITEM = ITEMS.register("quest_board",
             () -> new BlockItem(BOARD.get(), new Item.Properties()));
     static final DeferredHolder<CreativeModeTab, CreativeModeTab> BOARD_TAB = TABS.register("quest_board",
@@ -78,6 +79,34 @@ public final class QuestBoardMod {
         });
         NeoForge.EVENT_BUS.addListener((BlockEvent.BreakEvent e) -> {
             if (e.getState().getBlock() instanceof QuestBoardBlock && !e.getPlayer().hasPermissions(2)) e.setCanceled(true);
+        });
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (net.neoforged.neoforge.event.entity.player.ItemFishedEvent e) -> {
+            if (!e.isCanceled() && e.getEntity() instanceof ServerPlayer player && runtime(player.serverLevel().getServer()) != null)
+                for (var stack : e.getDrops()) active.eventProgress(player, QuestDefinition.Kind.FISH,
+                        net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).toString(),
+                        player.serverLevel(), e.getHookEntity().blockPosition(), stack.getCount(), null);
+        });
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (net.neoforged.neoforge.event.entity.living.LivingDropsEvent e) -> {
+            if (e.isCanceled() || !(e.getSource().getEntity() instanceof ServerPlayer player) || player.isCreative() || player.isSpectator()) return;
+            if (e.getEntity() instanceof net.minecraft.world.entity.player.Player) return;
+            for (var drop : e.getDrops())
+                drop.getPersistentData().putInt("ffb_natural_mob_loot", drop.getItem().getCount());
+        });
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent.Post e) -> {
+            if (!(e.getPlayer() instanceof ServerPlayer player) || runtime(player.serverLevel().getServer()) == null
+                    || e.getItemEntity().getPersistentData().getInt("ffb_natural_mob_loot") <= 0) return;
+            var data = e.getItemEntity().getPersistentData();
+            int remaining = data.getInt("ffb_natural_mob_loot");
+            int count = Math.min(remaining, e.getOriginalStack().getCount() - e.getCurrentStack().getCount());
+            if (count <= 0) return;
+            data.putInt("ffb_natural_mob_loot", remaining - count);
+            active.eventProgress(player, QuestDefinition.Kind.LOOT_DROP,
+                    net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(e.getOriginalStack().getItem()).toString(),
+                    player.serverLevel(), e.getItemEntity().blockPosition(), count, e.getItemEntity().getUUID() + ":" + remaining);
+        });
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.brewing.PlayerBrewedPotionEvent e) -> {
+            if (e.getEntity() instanceof ServerPlayer player && runtime(player.serverLevel().getServer()) != null)
+                active.brewed(player, e.getStack());
         });
     }
 

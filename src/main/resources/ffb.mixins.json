@@ -1,0 +1,11 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.fantasyfeudalism.questboard.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "TrialSpawnerQuestMixin", "TrialSpawnerDataQuestAccessor", "VaultQuestMixin",
+    "BeehiveQuestMixin", "CureQuestMixin", "PotionHealingQuestMixin", "MiningQuestMixin"
+  ],
+  "injectors": {"defaultRequire": 1}
+}

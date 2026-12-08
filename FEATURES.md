@@ -1,6 +1,6 @@
 # Quest Board features
 
-Version 0.1.3 supports Minecraft 1.21.1 and NeoForge 21.1.262 or later in the 21.1 series. Install the mod on the server and each player's client.
+Version 0.1.4 supports Minecraft 1.21.1 and NeoForge 21.1.262 or later in the 21.1 series. Install the mod on the server and each player's client.
 
 ## Boards and the quest log
 
@@ -9,6 +9,16 @@ Version 0.1.3 supports Minecraft 1.21.1 and NeoForge 21.1.262 or later in the 21
 - A dedicated screen has clickable **Available Quests**, **Quest Log**, and **Rewards** tabs, plus **Overview**, **Objectives**, and **Quest Rewards** pages for each quest. Players can read quest details, check deadlines, and choose a personal or party quest when both acceptance modes are enabled.
 - The quest log shows active objectives, progress, party contributions, and quests ready to turn in. Players can open it from anywhere and abandon a quest from the log.
 - Players submit supplies and turn in completed quests at a board. Rewards go to a persistent inbox that players can claim at the board or through a command. Offline members can claim when they return. Items that don't fit stay pending.
+
+## New contracts in 0.1.4
+
+- 46 new quest definitions: 41 in the built-in rotation pool and five administrator-configured adventures.
+- Randomized objective quantities and targets, including optional Ecosystems Leviathan hunts.
+- Boss objectives count once for the whole party. Countable objectives retain the existing 3× base and party-size scaling.
+- Specialized objectives for mining, mature crops, fishing, brewing, apiaries, curing, trial spawners, vaults, enchanted equipment, structure-restricted kills, and splash potion healing.
+- Physical courier and smuggling parcels. Dedicated servers use configured destination boards; single-player and LAN worlds recognize a different naturally generated village automatically. Smuggling fails on participant death before delivery.
+- Administrator-configured named bounties, ruin explorations, dungeon expeditions and caravan escorts use the separate location example config.
+- New catalog rewards are quadrupled (items, XP and Denar). Administration wallet rewards are automatically added to emerald-based contracts when available; standalone play remains supported. Escrowed settlement contracts are unchanged.
 
 ## Supported objectives
 

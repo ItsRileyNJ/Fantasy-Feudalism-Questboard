@@ -2,6 +2,11 @@ package dev.fantasyfeudalism.questboard;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonParser;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -15,6 +20,8 @@ record QuestCatalog(boolean settlements, Map<String, BoardConfig> boards, List<Q
         List<QuestDefinition> templates) {
     static final Gson JSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
     static final String EXAMPLE = "/quest-board.example.json";
+    static final String BUILTINS = "/quest-board.builtin.json";
+    static final String LOCATIONS = "/quest-board.locations.example.json";
 
     QuestCatalog {
         boards = boards == null ? Map.of() : Map.copyOf(boards);
@@ -26,7 +33,7 @@ record QuestCatalog(boolean settlements, Map<String, BoardConfig> boards, List<Q
         }
         for (var quest : templates) {
             if (all.putIfAbsent(quest.id(), quest) != null) throw new IllegalArgumentException("Duplicate quest " + quest.id());
-            if (quest.sequential() || !quest.prerequisites().isEmpty()
+            if (!quest.prerequisites().isEmpty()
                     || quest.objectives().stream().anyMatch(o -> !o.clue().isBlank()
                         || o.kind() == QuestDefinition.Kind.ESCORT || o.entity() != null)) {
                 throw new IllegalArgumentException("Template " + quest.id() + " requires a handcrafted quest");
@@ -63,6 +70,10 @@ record QuestCatalog(boolean settlements, Map<String, BoardConfig> boards, List<Q
     }
 
     static QuestCatalog read(Path path) throws IOException {
+        return read(path, false);
+    }
+
+    static QuestCatalog read(Path path, boolean denarAvailable) throws IOException {
         if (!Files.exists(path)) {
             Files.createDirectories(path.getParent());
             try (var example = QuestCatalog.class.getResourceAsStream(EXAMPLE)) {
@@ -70,12 +81,78 @@ record QuestCatalog(boolean settlements, Map<String, BoardConfig> boards, List<Q
                 Files.copy(example, path);
             }
         }
+        Path locationExamples = path.resolveSibling("quest-board.locations.example.json");
+        if (!Files.exists(locationExamples)) {
+            try (var example = QuestCatalog.class.getResourceAsStream(LOCATIONS)) {
+                if (example != null) Files.copy(example, locationExamples);
+            }
+        }
         try (var reader = Files.newBufferedReader(path)) {
-            var result = JSON.fromJson(reader, QuestCatalog.class);
-            if (result == null) throw new IllegalArgumentException("An empty quest catalog is invalid");
-            return result;
+            var raw = JsonParser.parseReader(reader);
+            if (!raw.isJsonObject()) throw new IllegalArgumentException("An empty quest catalog is invalid");
+            var data = raw.getAsJsonObject();
+            if (!data.has("includeBuiltInQuests") || data.get("includeBuiltInQuests").getAsBoolean())
+                mergeBuiltins(data);
+            applyRewards(data, denarAvailable);
+            return JSON.fromJson(data, QuestCatalog.class);
         }
     }
+
+    // Extend old default profiles without rewriting or replacing administrator-authored files.
+    private static void mergeBuiltins(JsonObject data) throws IOException {
+        try (var resource = QuestCatalog.class.getResourceAsStream(BUILTINS)) {
+            if (resource == null) throw new IOException("Missing built-in quest catalog");
+            JsonArray bundled = JsonParser.parseReader(new InputStreamReader(resource, StandardCharsets.UTF_8)).getAsJsonArray();
+            JsonArray templates = array(data, "templates");
+            Set<String> ids = new HashSet<>();
+            for (var quest : templates) ids.add(quest.getAsJsonObject().get("id").getAsString());
+            Set<String> pinned = new HashSet<>();
+            for (var quest : array(data, "quests")) pinned.add(quest.getAsJsonObject().get("id").getAsString());
+            JsonObject boards = data.getAsJsonObject("boards");
+            JsonObject defaultBoard = boards == null ? null : boards.getAsJsonObject("default");
+            JsonArray pool = defaultBoard == null ? new JsonArray() : array(defaultBoard, "templates");
+            Set<String> existing = new HashSet<>();
+            for (var entry : pool) existing.add(entry.getAsString());
+            for (var entry : bundled) {
+                String id = entry.getAsJsonObject().get("id").getAsString();
+                if (pinned.contains(id)) continue; // Explicit handcrafted override.
+                if (ids.add(id)) templates.add(entry);
+                if (existing.add(id)) pool.add(id);
+            }
+        }
+    }
+
+    private static void applyRewards(JsonObject data, boolean denarAvailable) {
+        int multiplier = data.has("rewardMultiplier") ? data.get("rewardMultiplier").getAsInt() : 4;
+        int denarPerEmerald = data.has("denarPerEmerald") ? data.get("denarPerEmerald").getAsInt() : 10;
+        QuestDefinition.range(multiplier, 1, 16, "reward multiplier");
+        QuestDefinition.range(denarPerEmerald, 0, 10000, "Denar per emerald");
+        for (String key : List.of("quests", "templates")) {
+            for (var entry : array(data, key)) {
+                JsonObject quest = entry.getAsJsonObject();
+                if (!quest.has("reward") || quest.get("reward").isJsonNull()) continue;
+                JsonObject reward = quest.getAsJsonObject("reward");
+                long emeralds = 0;
+                JsonArray items = array(reward, "items");
+                for (var item : items) {
+                    var obj = item.getAsJsonObject();
+                    int original = obj.get("count").getAsInt();
+                    if ("minecraft:emerald".equals(obj.get("item").getAsString())) emeralds += original;
+                    obj.addProperty("count", Math.multiplyExact(original, multiplier));
+                }
+                if (reward.has("experience"))
+                    reward.addProperty("experience", Math.multiplyExact(reward.get("experience").getAsInt(), multiplier));
+                long denar = reward.has("denar") ? reward.get("denar").getAsLong() : denarAvailable ? Math.multiplyExact(emeralds, denarPerEmerald) : 0;
+                reward.addProperty("denar", Math.multiplyExact(denar, multiplier));
+            }
+        }
+    }
+
+    private static JsonArray array(JsonObject object, String key) {
+        if (!object.has(key) || object.get(key).isJsonNull()) object.add(key, new JsonArray());
+        return object.getAsJsonArray(key);
+    }
+
 
     QuestDefinition quest(String id) {
         return quests.stream().filter(quest -> quest.id().equals(id)).findFirst().orElse(null);

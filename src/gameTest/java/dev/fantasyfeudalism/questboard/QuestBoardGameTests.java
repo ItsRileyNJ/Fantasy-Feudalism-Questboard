@@ -95,7 +95,7 @@ public final class QuestBoardGameTests {
         press(menu, player, menu.view().sections(), "Objectives");
         test.assertTrue(menu.view().rows().getFirst().target() == 24, "The objective page did not list the requested items");
         press(menu, player, menu.view().sections(), "Quest Rewards");
-        test.assertTrue(menu.view().rows().size() == 2, "The reward page did not list the items and XP");
+        test.assertTrue(menu.view().rows().size() == (services.companions.currencyAvailable() ? 3 : 2), "The reward page did not list all payouts");
         press(menu, player, menu.view().actions(), "Accept Personal");
         test.assertTrue(menu.view().page() == QuestBoardView.Page.LOG
                 && menu.view().section() == QuestBoardView.Section.OBJECTIVES, "Acceptance did not open the active objectives");
@@ -109,10 +109,10 @@ public final class QuestBoardGameTests {
                 "Turn-in did not record a payout and open the inbox");
         var claim = new QuestBoardView.Click(menu.containerId, menu.view().revision(), menu.view().actions().getFirst().id());
         menu.handle(claim, player);
-        test.assertTrue(player.getInventory().countItem(Items.EMERALD) == 3, "Payout items were not delivered");
-        test.assertTrue(player.totalExperience == 12, "Payout experience was not delivered");
+        test.assertTrue(player.getInventory().countItem(Items.EMERALD) == 12, "Payout items were not delivered");
+        test.assertTrue(player.totalExperience == 48, "Payout experience was not delivered");
         menu.handle(claim, player);
-        test.assertTrue(player.getInventory().countItem(Items.EMERALD) == 3, "Payout was duplicated");
+        test.assertTrue(player.getInventory().countItem(Items.EMERALD) == 12, "Payout was duplicated");
         level.destroyBlock(QuestBoardBlock.part(anchor, facing, 5), false);
         for (int part = 0; part < 6; part++)
             test.assertTrue(level.isEmptyBlock(QuestBoardBlock.part(anchor, facing, part)), "Breaking a part orphaned the board");
@@ -455,6 +455,59 @@ public final class QuestBoardGameTests {
             runtime.ledger.removeBoard(delivery);
             level.getServer().getPlayerList().remove(player);
         });
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void courierAndSmuggler(GameTestHelper test) {
+        var level = test.getLevel();
+        var runtime = QuestBoardMod.runtime(level.getServer());
+        var profile = new com.mojang.authlib.GameProfile(UUID.randomUUID(), "ParcelTest");
+        var cookie = net.minecraft.server.network.CommonListenerCookie.createInitial(profile, false);
+        var player = new ServerPlayer(level.getServer(), level, profile, cookie.clientInformation());
+        var connection = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
+        new io.netty.channel.embedded.EmbeddedChannel(connection);
+        level.getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
+        player.gameMode.changeGameModeForPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        var origin = test.absolutePos(new BlockPos(2, 2, 2));
+        var destination = test.absolutePos(new BlockPos(5, 2, 5));
+        String board = QuestRuntime.location(level, origin), delivery = QuestRuntime.location(level, destination);
+        var area = new Area(QuestRuntime.dimension(level), destination.getX(), destination.getY(), destination.getZ(), 1);
+        var courier = new QuestDefinition("courier_test", "Courier", "", List.of(
+                new Objective(Kind.PARCEL, null, 1, "", area, null, "")), Reward.EMPTY, Rules.DEFAULT, List.of(), false);
+        var smuggler = new QuestDefinition("smuggler_test", "Smuggler", "", List.of(
+                new Objective(Kind.SMUGGLE, null, 1, "", area, null, "")), Reward.EMPTY, Rules.DEFAULT, List.of(), false);
+        var previous = runtime.ledger.catalog;
+        try {
+            var profiles = new java.util.LinkedHashMap<>(previous.boards());
+            profiles.put("courier_test", new QuestCatalog.BoardConfig(List.of(courier.id(), smuggler.id()), List.of(), 0, 0));
+            var handwritten = new java.util.ArrayList<>(previous.quests());
+            handwritten.addAll(List.of(courier, smuggler));
+            runtime.ledger.catalog = new QuestCatalog(previous.settlements(), profiles, handwritten, previous.templates());
+            runtime.ledger.addBoard(board);
+            runtime.ledger.bind(board, "courier_test", QuestRuntime.now());
+            test.assertTrue(runtime.ledger.offers(board).isEmpty(), "An unconfigured destination board was offered");
+            runtime.ledger.addBoard(delivery);
+            var run = runtime.accept(player, board, runtime.ledger.offers(board).stream().filter(offer -> offer.quest().equals(courier)).findFirst().orElseThrow().key(), false);
+            test.assertTrue(player.getInventory().countItem(QuestBoardMod.SEALED_PARCEL.get()) == 1, "A physical parcel was not issued");
+            invalid(test, () -> runtime.submit(player, run.id, 0, board));
+            runtime.submit(player, run.id, 0, delivery);
+            test.assertTrue(run.ready(), "Delivery did not complete the parcel objective");
+            test.assertTrue(player.getInventory().countItem(QuestBoardMod.SEALED_PARCEL.get()) == 0, "Parcel was not consumed");
+            runtime.turnIn(player, run.id, board);
+            // Use only smuggling after the courier to avoid two postings with the same destination.
+            profiles.put("smuggler_only", new QuestCatalog.BoardConfig(List.of(smuggler.id()), List.of(), 0, 0));
+            runtime.ledger.catalog = new QuestCatalog(previous.settlements(), profiles, handwritten, previous.templates());
+            runtime.ledger.bind(board, "smuggler_only", QuestRuntime.now());
+            var illegal = runtime.accept(player, board, runtime.ledger.offers(board).stream().filter(offer -> offer.quest().equals(smuggler)).findFirst().orElseThrow().key(), false);
+            runtime.died(player);
+            test.assertTrue(!runtime.ledger.state.runs.containsKey(illegal.id), "A smuggling quest survived death before delivery");
+        } finally {
+            runtime.ledger.removeBoard(board);
+            runtime.ledger.removeBoard(delivery);
+            runtime.ledger.catalog = previous;
+            level.getServer().getPlayerList().remove(player);
+        }
+        test.succeed();
     }
 
     private static void press(QuestMenu menu, ServerPlayer player, List<QuestBoardView.Button> buttons, String label) {
