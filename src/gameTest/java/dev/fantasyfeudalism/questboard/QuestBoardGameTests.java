@@ -47,7 +47,7 @@ public final class QuestBoardGameTests {
         test.assertTrue(tab.getIconItem().is(boardItem), "The Quest Board tab is missing its icon");
         var creativeStack = tab.getDisplayItems().stream().filter(stack -> stack.is(boardItem)).findFirst();
         test.assertTrue(creativeStack.isPresent(), "The Quest Board is missing from its creative tab");
-        var player = test.makeMockServerPlayerInLevel();
+        var player = mockServerPlayer(test);
         level.getServer().getPlayerList().getOps().add(
                 new net.minecraft.server.players.ServerOpListEntry(player.getGameProfile(), 4, false));
         var anchor = test.absolutePos(new BlockPos(3, 2, 3));
@@ -293,7 +293,7 @@ public final class QuestBoardGameTests {
             test.succeed();
             return;
         }
-        var player = test.makeMockServerPlayerInLevel();
+        var player = mockServerPlayer(test);
         PartyRef administration = null;
         if (ffa) {
             var type = Class.forName("dev.fantasyfeudalism.administration.Administration");
@@ -339,7 +339,7 @@ public final class QuestBoardGameTests {
     public static void inventoryRetryAndEscrow(GameTestHelper test) throws Exception {
         var level = test.getLevel();
         var runtime = QuestBoardMod.runtime(level.getServer());
-        var owner = test.makeMockServerPlayerInLevel();
+        var owner = mockServerPlayer(test);
         UUID ownerId = owner.getUUID();
         var journal = new Transfer(UUID.randomUUID(), ownerId, TransferKind.PARCEL,
                 List.of(), null, 0, List.of(), null, UUID.randomUUID(), Reward.EMPTY, 9);
@@ -371,7 +371,7 @@ public final class QuestBoardGameTests {
             var contract = runtime.ledger.state.contracts.values().stream().filter(c -> c.owner().equals(ownerId)).findFirst().orElseThrow();
             var offer = runtime.ledger.offers(key).stream().filter(o -> contract.id().equals(o.contract())).findFirst().orElseThrow();
             invalid(test, () -> runtime.ledger.accept(key, offer.key(), ownerId, false, QuestRuntime.now()));
-            var worker = test.makeMockServerPlayerInLevel();
+            var worker = mockServerPlayer(test);
             worker.moveTo(bell.getX() + 1.5, bell.getY(), bell.getZ() + 0.5, 0, 0);
             worker.getInventory().setItem(1, new ItemStack(Items.CARROT, 6));
             var run = runtime.ledger.accept(key, offer.key(), worker.getUUID(), false, QuestRuntime.now());
@@ -551,6 +551,14 @@ public final class QuestBoardGameTests {
     private static int itemCount(QuestLedger ledger, UUID player) {
         return ledger.state.parcels.values().stream().filter(p -> p.recipient().equals(player))
                 .flatMap(p -> p.reward().items().stream()).mapToInt(ItemAmount::count).sum();
+    }
+
+    // These tests need an actual ServerPlayer in the level, including its menu and connection.
+    // Minecraft 1.21.1 still provides this fixture; makeMockPlayer only returns a Player.
+    // Keep the deprecated API isolated until upgrading to a version with a suitable replacement.
+    @SuppressWarnings("removal")
+    private static ServerPlayer mockServerPlayer(GameTestHelper test) {
+        return test.makeMockServerPlayerInLevel();
     }
 
     private static void invalid(GameTestHelper test, Runnable action) {
