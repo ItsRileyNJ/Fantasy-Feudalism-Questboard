@@ -510,6 +510,36 @@ public final class QuestBoardGameTests {
         test.succeed();
     }
 
+    @GameTest(template = "empty")
+    public static void bossEncounterAdvancement(GameTestHelper test) {
+        var level = test.getLevel();
+        var server = level.getServer();
+        var profile = new com.mojang.authlib.GameProfile(UUID.randomUUID(), "BossGateTest");
+        var cookie = net.minecraft.server.network.CommonListenerCookie.createInitial(profile, false);
+        var player = new ServerPlayer(server, level, profile, cookie.clientInformation());
+        var connection = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
+        new io.netty.channel.embedded.EmbeddedChannel(connection);
+        server.getPlayerList().placeNewPlayer(connection, player, cookie);
+        var warden = test.spawn(net.minecraft.world.entity.EntityType.WARDEN, new BlockPos(3, 2, 3));
+        try {
+            player.gameMode.changeGameModeForPlayer(net.minecraft.world.level.GameType.CREATIVE);
+            var advancement = new BossAdvancements(server);
+            String id = "ffb:bosses/encounter_warden";
+            test.assertTrue(server.getAdvancements().get(net.minecraft.resources.ResourceLocation.parse(id)) != null,
+                    "Warden encounter advancement failed to load");
+            advancement.encounter(player, warden);
+            test.assertTrue(!advancement.has(player.getUUID(), id), "Creative encounter granted boss access");
+            player.gameMode.changeGameModeForPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+            advancement.encounter(player, warden);
+            test.assertTrue(advancement.has(player.getUUID(), id), "Survival encounter did not grant the real advancement");
+            test.assertTrue(warden.isAlive(), "Boss must not have to be defeated to unlock quests");
+        } finally {
+            warden.discard();
+            server.getPlayerList().remove(player);
+        }
+        test.succeed();
+    }
+
     private static void press(QuestMenu menu, ServerPlayer player, List<QuestBoardView.Button> buttons, String label) {
         click(menu, player, buttons.stream().filter(button -> button.label().equals(label)).findFirst().orElseThrow());
     }

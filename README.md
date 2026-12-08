@@ -32,6 +32,22 @@ A participant can turn in a completed quest even if nobody meets its payout crit
 
 ## Authoring
 
+### Boss advancement unlocks (0.1.5)
+
+Major boss hunts are hidden individually until the viewer earns the corresponding encounter advancement. This applies to all boss-kill objectives, including multi-stage quests, custom quests, and the actual target selected by a randomized posting.
+
+| Boss | Advancement that unlocks the hunt |
+| --- | --- |
+| Warden | Face the Darkness (`ffb:bosses/encounter_warden`) |
+| Wither | An Ominous Presence (`ffb:bosses/encounter_wither`) or vanilla Withering Heights (`minecraft:nether/summon_wither`) |
+| Leviathan | Terror of the Deep (`ffb:bosses/encounter_leviathan`) |
+| Ender Dragon | The Dragon Awakens (`ffb:bosses/encounter_dragon`), Is It a Plane? or Free the End |
+| Elder Guardian | Guardian of the Depths (`ffb:bosses/encounter_elder_guardian`) |
+
+Encounter advancements are earned by seeing the living boss within 48 blocks in survival/adventure mode or engaging it in combat. Previous recorded kills unlock the relevant advancement as well. The Leviathan advancement is hidden and cannot normally be earned without a Leviathan entity. Players do not have to kill the boss first.
+
+Every enrolled party member (including offline members and late joiners) must have the advancement, otherwise the party cannot accept the quest. Already-accepted runs are not cancelled retroactively. The board's shared rotation is unchanged; locked postings are simply not shown to the individual player. An administrator can add extra prerequisites using the quest-level `requiredAdvancements` array, e.g. `["minecraft:story/mine_diamond"]`. Unavailable or incomplete advancements do not unlock a quest.
+
 ### Built-in contracts (0.1.4)
 
 The 46 approved contracts are bundled: 41 definitions join the default rotation pool (including the two courier jobs), and five location/NPC-specific adventures are supplied as administrator configuration examples. Existing configurations are not overwritten. The default board continues using its configured refresh interval and number of postings; change `templateCount` to expose more at once. Set `includeBuiltInQuests: false` to opt out, or reference built-in IDs in custom board pools. A custom definition with the same ID overrides the bundled definition. The complete lists are in `quest-board.builtin.json` and `quest-board.locations.example.json`.

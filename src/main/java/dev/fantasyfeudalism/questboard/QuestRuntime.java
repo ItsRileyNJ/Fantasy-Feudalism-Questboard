@@ -45,11 +45,13 @@ final class QuestRuntime implements QuestLedger.Eligibility {
     final MinecraftServer server;
     final QuestLedger ledger;
     final CompanionMods companions;
+    private final BossAdvancements bossAdvancements;
     private final Path config = FMLPaths.CONFIGDIR.get().resolve("ffb/quest-board.json");
     private boolean loggedTickError;
 
     QuestRuntime(MinecraftServer server) throws IOException {
         this.server = server;
+        bossAdvancements = new BossAdvancements(server);
         companions = new CompanionMods(server);
         var catalog = withModdedTargets(QuestCatalog.read(config, companions.currencyAvailable()));
         validate(catalog);
@@ -79,7 +81,7 @@ final class QuestRuntime implements QuestLedger.Eligibility {
                     old.clue(), old.dimension(), old.structure(), old.enchantment(), old.enchantmentLevel(), old.potion(),
                     old.condition(), old.unique(), old.maxAmount(), choices);
             return new QuestDefinition(quest.id(), quest.title(), quest.description(), List.of(objective), quest.reward(),
-                    quest.rules(), quest.prerequisites(), quest.sequential());
+                    quest.rules(), quest.prerequisites(), quest.sequential(), quest.requiredAdvancements());
         }).toList();
         return new QuestCatalog(catalog.settlements(), catalog.boards(), catalog.quests(), templates);
     }
@@ -159,6 +161,11 @@ final class QuestRuntime implements QuestLedger.Eligibility {
     public int rank(String board) {
         var settlement = settlement(board);
         return settlement == null ? 0 : settlement.rank();
+    }
+
+    @Override
+    public boolean hasAdvancement(UUID player, String advancement) {
+        return bossAdvancements.has(player, advancement);
     }
 
     @Override
@@ -343,6 +350,7 @@ final class QuestRuntime implements QuestLedger.Eligibility {
             for (var run : List.copyOf(ledger.state.runs.values())) changed |= worldProgress(run, escorts);
             if (changed) ledger.save();
             for (var player : server.getPlayerList().getPlayers()) {
+                if (Math.floorMod(server.getTickCount() / 10 + player.getUUID().hashCode(), 4) == 0) bossAdvancements.scan(player);
                 if (ledger.state.failures.containsKey(player.getUUID())) notifyFailures(player);
             }
             loggedTickError = false;
@@ -354,6 +362,7 @@ final class QuestRuntime implements QuestLedger.Eligibility {
 
     void login(ServerPlayer player) {
         act(player, () -> {
+            bossAdvancements.scan(player);
             ledger.tick(now());
             notifyFailures(player);
             recover(player);
@@ -394,6 +403,14 @@ final class QuestRuntime implements QuestLedger.Eligibility {
         return false;
     }
 
+    void bossCombat(net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Post event) {
+        if (event.getNewDamage() <= 0 && event.getBlockedDamage() <= 0) return;
+        if (event.getEntity() instanceof ServerPlayer player && event.getSource().getEntity() instanceof LivingEntity attacker)
+            bossAdvancements.encounter(player, attacker);
+        else if (event.getSource().getEntity() instanceof ServerPlayer player)
+            bossAdvancements.encounter(player, event.getEntity());
+    }
+
     void killed(LivingDeathEvent event) {
         if (event.getEntity() instanceof ServerPlayer dead) died(dead);
         if (!(event.getSource().getEntity() instanceof ServerPlayer player) || !survival(player)) return;
@@ -401,6 +418,7 @@ final class QuestRuntime implements QuestLedger.Eligibility {
         String target = BuiltInRegistries.ENTITY_TYPE.getKey(victim.getType()).toString();
         String name = victim.hasCustomName() ? victim.getCustomName().getString() : "";
         act(player, () -> {
+            bossAdvancements.encounter(player, victim);
             var active = ledger.active(player.getUUID());
             if (active.isEmpty()) return;
             ledger.tick(now());

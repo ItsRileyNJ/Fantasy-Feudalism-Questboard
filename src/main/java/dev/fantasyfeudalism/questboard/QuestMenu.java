@@ -119,7 +119,7 @@ final class QuestMenu extends AbstractContainerMenu {
     private void rebuild() {
         Run active = runId == null ? null : runtime.ledger.state.runs.get(runId);
         if (active != null && !runtime.ledger.participating(active, player.getUUID())) active = null;
-        QuestLedger.Offer offer = posting == null ? null : runtime.ledger.offers(board).stream()
+        QuestLedger.Offer offer = posting == null ? null : runtime.ledger.offers(board, player.getUUID()).stream()
                 .filter(candidate -> candidate.key().equals(posting)).findFirst().orElse(null);
         if (runId != null && active == null || posting != null && offer == null) closeDetail();
 
@@ -168,7 +168,7 @@ final class QuestMenu extends AbstractContainerMenu {
                 sheet.heading = "Available Quests";
                 long rotation = runtime.ledger.board(board).nextRotation;
                 sheet.summary = rotation > 0 ? "Board refresh in " + remaining(rotation) : "";
-                var offers = runtime.ledger.offers(board);
+                var offers = runtime.ledger.offers(board, player.getUUID());
                 for (var offer : sheet.slice(offers)) {
                     String type = offer.rotating() ? "Rotating job" : offer.contract() == null ? "Pinned quest" : "Funded contract";
                     var open = sheet.button("offer:" + offer.key() + ":" + offer.quest().hashCode(), offer.quest().title(), () -> {
@@ -177,7 +177,7 @@ final class QuestMenu extends AbstractContainerMenu {
                     });
                     sheet.rows.add(new Row(offer.quest().title(), type, 0, 0, open));
                 }
-                if (offers.isEmpty()) sheet.description = "No quests are posted here.";
+                if (offers.isEmpty()) sheet.description = "No quests are available to you here.";
             }
             case LOG -> {
                 sheet.heading = "Quest Log";
@@ -228,6 +228,8 @@ final class QuestMenu extends AbstractContainerMenu {
         if (rules.party()) {
             var party = runtime.ledger.preferred(player.getUUID());
             if (party == null) sheet.actions.add(disabled("Accept Party", "Join a party first."));
+            else if (!runtime.ledger.partyAdvancementEligible(offer, party, player.getUUID()))
+                sheet.actions.add(disabled("Accept Party", "Every participant must unlock the required advancement."));
             else sheet.actions.add(sheet.button("accept-party:" + offer.key() + ":" + quest.hashCode() + ":" + party.ref()
                             + ":" + party.members().stream().sorted().toList(), "Accept Party",
                     party.members().size() + " members · " + (party.ref().provider().equals("ffa")

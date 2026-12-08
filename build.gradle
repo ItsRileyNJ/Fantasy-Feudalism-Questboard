@@ -3,7 +3,7 @@ plugins {
     id 'net.neoforged.moddev' version '2.0.148'
 }
 group = 'dev.fantasyfeudalism'
-version = '0.1.4'
+version = '0.1.5'
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 sourceSets {
     gameTest {

@@ -29,6 +29,7 @@ final class QuestLedger {
         int reputation(UUID player, String board);
         int rank(String board);
         default boolean availableQuest(String board, QuestDefinition quest) { return true; }
+        default boolean hasAdvancement(UUID player, String advancement) { return false; }
     }
 
     // A null lookup means the provider is unavailable. An empty party means it confirmed disbanding.
@@ -148,7 +149,7 @@ final class QuestLedger {
         for (String id : pool) {
             var quest = catalog.template(id);
             if (!eligibility.availableQuest(key, quest)) continue;
-            quest = new QuestDefinition(quest.id(), quest.title(), quest.description(), quest.objectives().stream().map(o -> o.roll(java.util.concurrent.ThreadLocalRandom.current())).toList(), quest.reward(), quest.rules(), quest.prerequisites(), quest.sequential());
+            quest = new QuestDefinition(quest.id(), quest.title(), quest.description(), quest.objectives().stream().map(o -> o.roll(java.util.concurrent.ThreadLocalRandom.current())).toList(), quest.reward(), quest.rules(), quest.prerequisites(), quest.sequential(), quest.requiredAdvancements());
             if (quest.rules().settlementRank() > rank || !reserve(quest, requirements)) continue;
             board.posted.put(id, quest);
             if (board.posted.size() == options.templateCount()) break;
@@ -200,6 +201,21 @@ final class QuestLedger {
         return result;
     }
 
+    List<Offer> offers(String board, UUID player) {
+        return offers(board).stream().filter(offer -> advancementEligible(player, offer.quest())).toList();
+    }
+
+    boolean advancementEligible(UUID player, QuestDefinition quest) {
+        return BossAdvancementGate.permits(quest, advancement -> eligibility.hasAdvancement(player, advancement));
+    }
+
+    boolean partyAdvancementEligible(Offer offer, Party party, UUID player) {
+        // An existing run enrolls only the requesting late joiner, not the current full party roster.
+        boolean existing = state.runs.values().stream().anyMatch(run -> run.offer.equals(offer.key()) && party.ref().equals(run.party));
+        return existing ? advancementEligible(player, offer.quest())
+                : party.members().stream().allMatch(id -> advancementEligible(id, offer.quest()));
+    }
+
     boolean uniqueContract(String board, QuestDefinition quest) {
         var requirements = new HashSet<String>();
         for (var offer : offers(board)) offer.quest().objectives().forEach(o -> requirements.add(o.requirementKey()));
@@ -248,6 +264,7 @@ final class QuestLedger {
     Party preferred(UUID player) { return parties.preferred(player); }
 
     private boolean eligible(UUID player, String board, QuestDefinition quest, long now) {
+        if (!advancementEligible(player, quest)) return false;
         var history = state.history.getOrDefault(player, Map.of());
         var rules = quest.rules();
         if (!history.keySet().containsAll(quest.prerequisites())) return false;
@@ -282,6 +299,7 @@ final class QuestLedger {
         var rules = quest.rules();
         if (group && !rules.party() || !group && !rules.personal())
             throw new IllegalArgumentException("This quest does not support that mode.");
+        if (!advancementEligible(player, quest)) throw new IllegalArgumentException("You have not unlocked the required advancement.");
         if (!eligible(player, board, quest, now)) throw new IllegalArgumentException("You do not meet this quest's requirements.");
         if (offer.contract() != null && player.equals(state.contracts.get(offer.contract()).owner()))
             throw new IllegalArgumentException("The contract owner cannot accept their own contract.");
@@ -308,6 +326,7 @@ final class QuestLedger {
         if (party != null && (roster.size() < rules.minParty() || roster.size() > rules.maxParty()))
             throw new IllegalArgumentException("The party does not meet this quest's size requirements.");
         for (UUID id : roster) {
+            if (!advancementEligible(id, quest)) throw new IllegalArgumentException("Every party member must unlock the required advancement.");
             if (offer.contract() != null && id.equals(state.contracts.get(offer.contract()).owner())
                     || !eligible(id, board, quest, now) || hasActive(id, quest.id())
                     || active(id).size() >= MAX_ACTIVE_PER_PLAYER)

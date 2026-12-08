@@ -5,10 +5,15 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 
 public record QuestDefinition(String id, String title, String description, List<Objective> objectives,
-        Reward reward, Rules rules, List<String> prerequisites, boolean sequential) {
+        Reward reward, Rules rules, List<String> prerequisites, boolean sequential, List<String> requiredAdvancements) {
     private static final int MINIMUM_DIFFICULTY = 3;
     private static final Pattern ID = Pattern.compile("[a-z0-9][a-z0-9_.-]{0,63}");
     private static final Pattern RESOURCE = Pattern.compile("[a-z0-9_.-]+:[a-z0-9_./-]+");
+
+    public QuestDefinition(String id, String title, String description, List<Objective> objectives,
+            Reward reward, Rules rules, List<String> prerequisites, boolean sequential) {
+        this(id, title, description, objectives, reward, rules, prerequisites, sequential, List.of());
+    }
 
     public QuestDefinition {
         checkId(id);
@@ -24,6 +29,9 @@ public record QuestDefinition(String id, String title, String description, List<
         }
         prerequisites = prerequisites == null ? List.of() : List.copyOf(prerequisites);
         prerequisites.forEach(QuestDefinition::checkId);
+        requiredAdvancements = requiredAdvancements == null ? List.of() : List.copyOf(requiredAdvancements);
+        range(requiredAdvancements.size(), 0, 32, "required advancements");
+        requiredAdvancements.forEach(QuestDefinition::resource);
         if (prerequisites.contains(id)) throw new IllegalArgumentException("Quest cannot require itself");
     }
 

@@ -77,6 +77,10 @@ public final class QuestBoardMod {
             if (e.getEntity().level() instanceof net.minecraft.server.level.ServerLevel level
                     && runtime(level.getServer()) != null) active.killed(e);
         });
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Post e) -> {
+            if (e.getEntity().level() instanceof net.minecraft.server.level.ServerLevel level
+                    && runtime(level.getServer()) != null) active.bossCombat(e);
+        });
         NeoForge.EVENT_BUS.addListener((BlockEvent.BreakEvent e) -> {
             if (e.getState().getBlock() instanceof QuestBoardBlock && !e.getPlayer().hasPermissions(2)) e.setCanceled(true);
         });

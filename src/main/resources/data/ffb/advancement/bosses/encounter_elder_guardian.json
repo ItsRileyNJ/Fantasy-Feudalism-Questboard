@@ -1,0 +1,30 @@
+{
+  "parent": "minecraft:adventure/root",
+  "display": {
+    "icon": {
+      "id": "minecraft:prismarine_shard",
+      "count": 1
+    },
+    "title": {
+      "text": "Guardian of the Depths"
+    },
+    "description": {
+      "text": "Encounter an Elder Guardian."
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": true
+  },
+  "criteria": {
+    "encountered": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "encountered"
+    ]
+  ],
+  "sends_telemetry_event": false
+}
